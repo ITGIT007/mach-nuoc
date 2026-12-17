@@ -59,6 +59,40 @@
 <div id="cam" class="hidden"><video id="video" playsinline muted></video><canvas id="camOverlay" width="160" height="120"></canvas><div id="camChip">…</div></div>
 <div id="toast"></div>
 <div id="screen"><div id="card"></div></div>
+<script>/*PERFGUARD*//* PERF GUARD – giữ game mượt trên máy yếu: giới hạn số tiếng cùng lúc, tự hạ độ phân giải khi tụt khung hình,
+   giảm tần suất nhận diện tay, tạm dừng âm thanh khi ẩn tab. */
+(function () {
+  const CAP = 48; let live = 0;
+  const SP = window.AudioScheduledSourceNode && AudioScheduledSourceNode.prototype;
+  if (SP && SP.start) {
+    const st = SP.start, sp = SP.stop;
+    SP.start = function (when, ...a) {
+      if (!this.loop && !this.__pg) {
+        if (live >= CAP) { try { st.call(this, when, ...a); sp.call(this, 0); } catch (e) {} return; }
+        live++; this.__pg = 1; this.addEventListener('ended', () => { live--; try { this.disconnect(); } catch (e) {} }, { once: true });
+      }
+      return st.call(this, when, ...a);
+    };
+  }
+  const A0 = window.AudioContext || window.webkitAudioContext, ctxs = [];
+  if (A0) { const Wr = function (...a) { const c = new A0(...a); ctxs.push(c); return c; }; Wr.prototype = A0.prototype; window.AudioContext = Wr; window.webkitAudioContext = Wr; }
+  document.addEventListener('visibilitychange', () => { for (const c of ctxs) { try { document.hidden ? c.suspend() : c.resume(); } catch (e) {} } });
+  // độ phân giải thích ứng
+  const nat = Math.min(window.devicePixelRatio || 1, 2); let q = Math.min(nat, 1.5), ups = 0;
+  try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => q }); } catch (e) {}
+  let last = performance.now(), acc = 0, n = 0, slow = 0, fast = 0, base = 0;
+  function mon(now) {
+    requestAnimationFrame(mon); const d = now - last; last = now; if (document.hidden || d > 250) return; acc += d; n++;
+    if (acc < 1000) return; const fps = n * 1000 / acc; acc = 0; n = 0;
+    if (fps < 8) return; base = Math.max(base, fps);
+    if (fps < base * 0.72 && fps < 50) { slow++; fast = 0; } else if (fps > base * 0.95) { fast++; slow = 0; } else { slow = 0; fast = 0; }
+    if (slow >= 2 && q > 0.7) { q = Math.max(0.7, Math.round(q * 0.8 * 100) / 100); slow = 0; window.__perfLow = true; window.dispatchEvent(new Event('resize')); }
+    else if (fast >= 12 && q < Math.min(nat, 1.5) && ups < 2) { q = Math.min(nat, 1.5, Math.round(q * 1.15 * 100) / 100); fast = 0; ups++; window.dispatchEvent(new Event('resize')); }
+  }
+  requestAnimationFrame(mon);
+  // nhận diện tay ~25 lần/giây (máy chậm: ~18)
+  let lastDet = 0; window.__camSkip = () => { const now = performance.now(); if (now - lastDet < (window.__perfLow ? 52 : 38)) return true; lastDet = now; return false; };
+})();</script>
 <script>
 'use strict';
 /* ======================= KHUNG CHUNG: tiện ích, âm thanh, bàn tay, màn hình ======================= */
@@ -113,9 +147,11 @@ function nz(t0, dur, peak, o) {
 // vật rắn gõ vào nhau: các mode cộng hưởng (gỗ, kim loại, đá…)
 function modal(t, f, vol, ratios, decay, dest, o) { o = o || {}; ratios.forEach((r, i) => osc('sine', f * r * (1 + (Math.random() - 0.5) * 0.01), t, decay / (1 + i * (o.dk || 0.6)), vol / (1 + i * 0.8), { dest, rev: o.rev })); nz(t, o.nzDur || 0.012, vol * (o.nzk || 0.6), { type: 'bandpass', f0: o.nzf || f * 3, q: 1.2, dest }); }
 const MAT = { wood: [1, 2.76, 5.4, 8.93], metal: [1, 2.32, 4.25, 6.63, 9.38], glass: [1, 2.59, 4.6, 7.1], stone: [1, 1.8, 3.1, 4.4] };
+const PLK = new Map();
 function pluck(f, t0, dur, vol, dest, bright) {
-  const sr = AC.sampleRate, n = Math.floor(sr * dur), buf = AC.createBuffer(1, n, sr), d = buf.getChannelData(0), P = Math.max(2, Math.round(sr / f)), damp = bright ? 0.498 : 0.494;
-  for (let i = 0; i < P; i++) d[i] = Math.random() * 2 - 1; for (let i = P; i < n; i++) d[i] = (d[i - P] + d[i - P + 1]) * damp;
+  const key = Math.round(f * 2) + '|' + dur + '|' + !!bright; let buf = PLK.get(key);
+  if (!buf) { const sr = AC.sampleRate, n = Math.floor(sr * dur), P = Math.max(2, Math.round(sr / f)), damp = bright ? 0.498 : 0.494; buf = AC.createBuffer(1, n, sr); const d = buf.getChannelData(0);
+    for (let i = 0; i < P; i++) d[i] = Math.random() * 2 - 1; for (let i = P; i < n; i++) d[i] = (d[i - P] + d[i - P + 1]) * damp; if (PLK.size > 80) PLK.clear(); PLK.set(key, buf); }
   const s = AC.createBufferSource(); s.buffer = buf; const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 120; const g = AC.createGain(); g.gain.value = vol; s.connect(hp); hp.connect(g); g.connect(dest || musicBus); s.start(t0);
 }
 // đàn điện / piano mềm
@@ -128,7 +164,7 @@ const kitSfx = {
   hover() { if (!ok()) return; osc('sine', 1400, AC.currentTime, 0.03, 0.02); }
 };
 const mus = { on: false, step: 0, next: 0, timer: null };
-function musicTick() { if (!AC || !GAME.music) return; const tempo = GAME.tempo || 96; while (mus.next < AC.currentTime + 0.15) { GAME.music(mus.step, mus.next); mus.next += 60 / tempo / 4; mus.step++; } }
+function musicTick() { if (!AC || !GAME.music) return; const tempo = GAME.tempo || 96; if (mus.next < AC.currentTime - 0.2) mus.next = AC.currentTime + 0.05; while (mus.next < AC.currentTime + 0.15) { GAME.music(mus.step, mus.next); mus.next += 60 / tempo / 4; mus.step++; } }
 function startMusic() { if (!opts.music || muted || mus.on || !audio()) return; mus.on = true; mus.next = AC.currentTime + 0.08; mus.timer = setInterval(musicTick, 25); }
 function stopMusic() { clearInterval(mus.timer); mus.on = false; }
 
@@ -152,6 +188,7 @@ async function initCamera() {
 const mapX = x => clamp((1 - x - 0.12) / 0.76, 0, 1) * W, mapY = y => clamp((y - 0.1) / 0.72, 0, 1) * H;
 function camLoop() {
   requestAnimationFrame(camLoop);
+  if (window.__camSkip && __camSkip()) return;
   if (!camReady || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
   let res; try { res = landmarker.detectForVideo(video, performance.now()); } catch (e) { return; }
   const pw = camOverlay.width, ph = camOverlay.height; octx.clearRect(0, 0, pw, ph);
@@ -249,7 +286,7 @@ const NLV = 24;
 const prog = loadLS('mn_prog', { stars: {}, best: {} });
 let LV = 0, cols = 4, rows = 4, cells = [], src = 0, targets = [], minMoves = 0, moves = 0, fixedN = 0;
 let S = 60, GX = 0, GY = 0, caches = {}, groundCv = null, stonePat = null, hover = null;
-let flow = null, flowT = 0, valveA = 0, state = 'edit', endT = 0, leaks = 0, startTime = 0, banner = null;
+let valveT = 0, flow = null, flowT = 0, valveA = 0, state = 'edit', endT = 0, leaks = 0, startTime = 0, banner = null;
 let parts = [], puddles = [];
 const fields = [];
 
@@ -332,19 +369,22 @@ function buildCache(b) {
   const pad = 6, cv = mkCanvas(S + pad * 2, S + pad * 2), g = cv.getContext('2d'); g.translate(S / 2 + pad, S / 2 + pad);
   if (!stonePat) stonePat = makeStonePat(); const pat = g.createPattern(stonePat, 'repeat');
   const kind = chanPath(g, b, S); g.lineCap = 'butt'; g.lineJoin = 'round';
-  const dot = (r, st) => { if (kind === 'star') { g.fillStyle = st; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); } };
-  // bóng đổ
-  g.save(); g.translate(2, 3); chanPath(g, b, S); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = S * 0.6; g.stroke(); dot(S * 0.3, 'rgba(0,0,0,0.35)'); g.restore();
-  // thành đá
-  chanPath(g, b, S); g.strokeStyle = pat; g.lineWidth = S * 0.58; g.stroke(); dot(S * 0.29, pat);
-  // mép trong tối (độ sâu)
-  chanPath(g, b, S); g.strokeStyle = '#2f2418'; g.lineWidth = S * 0.36; g.stroke(); dot(S * 0.18, '#2f2418');
-  chanPath(g, b, S); g.strokeStyle = '#4b3a28'; g.lineWidth = S * 0.3; g.stroke(); dot(S * 0.15, '#4b3a28');
-  chanPath(g, b, S); g.strokeStyle = '#5d4a34'; g.lineWidth = S * 0.18; g.stroke(); dot(S * 0.09, '#5d4a34');
-  // sỏi lòng máng
-  const R = mulberry(b * 31 + 5); g.save(); chanPath(g, b, S); g.lineWidth = S * 0.26; g.strokeStyle = '#000'; // làm mặt nạ bằng clip theo nét
-  for (let i = 0; i < 26; i++) { const x = (R() - 0.5) * S, y = (R() - 0.5) * S; if (!g.isPointInStroke(x + S / 2 + pad, y + S / 2 + pad) && !(kind === 'star' && Math.hypot(x, y) < S * 0.13)) continue; const r = 1 + R() * 2.2; g.fillStyle = `rgba(${150 + R() * 60},${130 + R() * 50},${100 + R() * 40},0.55)`; g.beginPath(); g.ellipse(x, y, r, r * 0.75, R() * 3, 0, TAU); g.fill(); }
-  g.restore();
+  const P = (w, st, dash) => { chanPath(g, b, S); g.strokeStyle = st; g.lineWidth = S * w; if (dash) g.setLineDash(dash); g.stroke(); g.setLineDash([]); if (kind === 'star' && !dash) { g.fillStyle = st; g.beginPath(); g.arc(0, 0, S * w / 2, 0, TAU); g.fill(); } };
+  // bóng đổ mềm
+  g.save(); g.translate(3, 4); g.globalAlpha = 0.45; P(0.68, '#000'); g.restore();
+  // thành đá xây: lớp đá + mạch vữa + gờ sáng
+  P(0.66, '#5d564c'); P(0.64, pat); P(0.64, 'rgba(255,245,225,0.10)');
+  P(0.64, 'rgba(45,38,30,0.75)', [S * 0.012, S * 0.155]);       // mạch nối giữa các phiến đá
+  P(0.5, 'rgba(255,250,235,0.22)'); P(0.46, pat);                // gờ miệng máng sáng
+  // lòng máng sâu, ẩm, rêu
+  P(0.4, '#1f1a14'); P(0.36, '#2e3326'); P(0.3, '#3a4530'); P(0.2, '#44513a'); P(0.08, 'rgba(120,150,90,0.25)');
+  const R = mulberry(b * 31 + 5);
+  // rêu bám mép + sỏi lòng máng
+  for (let i = 0; i < 70; i++) { const x = (R() - 0.5) * S, y = (R() - 0.5) * S; chanPath(g, b, S); g.lineWidth = S * 0.62; const inRim = g.isPointInStroke(x + S / 2 + pad, y + S / 2 + pad); g.lineWidth = S * 0.42; const inBed = g.isPointInStroke(x + S / 2 + pad, y + S / 2 + pad) || (kind === 'star' && Math.hypot(x, y) < S * 0.2);
+    if (inRim && !inBed && R() < 0.5) { g.fillStyle = `rgba(${70 + R() * 40},${110 + R() * 40},${40 + R() * 20},${0.35 + R() * 0.3})`; g.beginPath(); g.ellipse(x, y, 1.5 + R() * 3, 1 + R() * 2, R() * 3, 0, TAU); g.fill(); }
+    else if (inBed && R() < 0.6) { g.lineWidth = S * 0.28; if (!g.isPointInStroke(x + S / 2 + pad, y + S / 2 + pad) && !(kind === 'star' && Math.hypot(x, y) < S * 0.13)) continue; const r = 1 + R() * 2.2; g.fillStyle = `rgba(${140 + R() * 60},${130 + R() * 50},${100 + R() * 40},0.5)`; g.beginPath(); g.ellipse(x, y, r, r * 0.75, R() * 3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, TAU); g.fill(); } }
+  // vài khóm cỏ mọc ở góc ô
+  for (let i = 0; i < 3; i++) { const cx = (R() < 0.5 ? -1 : 1) * S * (0.36 + R() * 0.08), cy = (R() < 0.5 ? -1 : 1) * S * (0.36 + R() * 0.08); for (let k = 0; k < 6; k++) { g.strokeStyle = R() < 0.5 ? '#3f6b22' : '#6c9a3a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + (R() - 0.5) * 6, cy - 4, cx + (R() - 0.5) * 9, cy - 6 - R() * 5); g.stroke(); } }
   return cv;
 }
 function buildRock() {
@@ -369,15 +409,15 @@ function buildGround() {
     else { const col = ['#fff', '#ffe066', '#f48fb1', '#ce93d8'][Math.floor(R() * 4)]; for (let k = 0; k < 5; k++) { g.fillStyle = col; g.beginPath(); g.arc(x + Math.cos(k * 1.256) * 2.5, y + Math.sin(k * 1.256) * 2.5, 2, 0, TAU); g.fill(); } g.fillStyle = '#f9a825'; g.beginPath(); g.arc(x, y, 1.4, 0, TAU); g.fill(); } }
   // kênh dẫn từ giếng vào, và ra ruộng
   const seg = (x0, y0, x1) => { g.save(); g.translate(0, y0); const len = x1 - x0, pad = 6, cv = mkCanvas(len, S + pad * 2), h = cv.getContext('2d'); h.translate(0, S / 2 + pad); const pat = h.createPattern(stonePat, 'repeat');
-    h.lineCap = 'butt'; for (const [w, st] of [[0.6, 'rgba(0,0,0,0.35)'], [0.58, pat], [0.36, '#2f2418'], [0.3, '#4b3a28'], [0.18, '#5d4a34']]) { h.strokeStyle = st; h.lineWidth = S * w; h.beginPath(); h.moveTo(0, 0); h.lineTo(len, 0); h.stroke(); }
+    h.lineCap = 'butt'; for (const [w, st, d] of [[0.68, 'rgba(0,0,0,0.4)'], [0.66, '#5d564c'], [0.64, pat], [0.64, 'rgba(45,38,30,0.75)', [S * 0.012, S * 0.155]], [0.5, 'rgba(255,250,235,0.22)'], [0.46, pat], [0.4, '#1f1a14'], [0.36, '#2e3326'], [0.3, '#3a4530'], [0.2, '#44513a']]) { h.strokeStyle = st; h.lineWidth = S * w; if (d) h.setLineDash(d); h.beginPath(); h.moveTo(0, 0); h.lineTo(len, 0); h.stroke(); h.setLineDash([]); }
     g.drawImage(cv, x0, -S / 2 - pad); g.restore(); };
   if (cells.length) seg(GX - S * 0.75, GY + (src + 0.5) * S, GX);
-  for (const t of targets) seg(GX + cols * S, GY + (t.row + 0.5) * S, GX + cols * S + S * 0.35);
+  for (const t of targets) seg(GX + cols * S, GY + (t.row + 0.5) * S, GX + cols * S + S * 0.3);
 }
 function layout() {
   const top = 64 * U, bot = 14 * U, avW = W - 16 * U, avH = H - top - bot;
-  S = Math.floor(Math.min(avW / (cols + 3.4), avH / (rows + 0.3), 120 * U * 1.2));
-  GX = Math.round((W - (cols + 3.4) * S) / 2 + 1.7 * S); GY = Math.round(top + (avH - rows * S) / 2);
+  S = Math.floor(Math.min(avW / (cols + 4.75), avH / (rows + 0.3), 120 * U * 1.2));
+  GX = Math.round((W - (cols + 4.75) * S) / 2 + 1.9 * S); GY = Math.round(top + (avH - rows * S) / 2);
   caches = {}; stonePat = stonePat || makeStonePat(); for (const c of cells) if (!c.rock && !caches[c.base]) caches[c.base] = buildCache(c.base); caches.rock = buildRock(); buildGround();
 }
 
@@ -400,38 +440,54 @@ function drawWell(c, t) {
   c.fillStyle = '#8d1b1b'; c.beginPath(); c.arc(0, 0, S * 0.06, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.arc(-S * 0.015, -S * 0.02, S * 0.02, 0, TAU); c.fill(); c.restore();
   if (state === 'edit') { const pulse = 0.5 + Math.sin(t * 4) * 0.5; c.strokeStyle = `rgba(255,235,59,${0.35 + pulse * 0.5})`; c.lineWidth = 3; c.beginPath(); c.arc(vx, vy, vr + 8 + pulse * 3, 0, TAU); c.stroke(); }
 }
+function fieldRect(tg) { // ruộng to: lấn sang nửa khoảng trống với ruộng bên cạnh (tối đa ±0.9 hàng)
+  const rs = targets.map(q => q.row).sort((a, b) => a - b), k = rs.indexOf(tg.row), r = tg.row;
+  const top = Math.max(k > 0 ? (rs[k - 1] + 1 + r) / 2 : -0.3, r - 0.9), bot = Math.min(k < rs.length - 1 ? (r + 1 + rs[k + 1]) / 2 : rows + 0.3, r + 1.9);
+  return { x: GX + cols * S + S * 0.3, y: GY + top * S + S * 0.08, w: S * 2.45, h: (bot - top) * S - S * 0.16 };
+}
 function drawField(c, tg, t) {
-  const x = GX + cols * S + S * 0.35, y = GY + tg.row * S + S * 0.06, w = S * 1.3, h = S * 0.88, g = tg.g;
-  c.save(); c.fillStyle = 'rgba(0,0,0,0.3)'; roundRect(c, x + 3, y + 4, w, h, 6); c.fill();
-  // bờ ruộng
-  c.fillStyle = '#7a5a36'; roundRect(c, x - 3, y - 3, w + 6, h + 6, 8); c.fill();
-  const dry = c.createLinearGradient(x, y, x, y + h); dry.addColorStop(0, '#c8a774'); dry.addColorStop(1, '#a8834f'); c.fillStyle = dry; roundRect(c, x, y, w, h, 6); c.fill();
-  c.save(); roundRect(c, x, y, w, h, 6); c.clip();
-  // vết nứt đất khô
-  c.globalAlpha = 1 - g; c.strokeStyle = 'rgba(80,55,25,0.55)'; c.lineWidth = 1; const R = mulberry(tg.row + 5); for (let i = 0; i < 9; i++) { let px = x + R() * w, py = y + R() * h; c.beginPath(); c.moveTo(px, py); for (let k = 0; k < 3; k++) { px += (R() - 0.5) * S * 0.3; py += (R() - 0.5) * S * 0.3; c.lineTo(px, py); } c.stroke(); } c.globalAlpha = 1;
-  // nước tràn vào
-  if (g > 0) { const wg = c.createLinearGradient(x, y, x + w, y + h); wg.addColorStop(0, 'rgba(110,170,200,0.85)'); wg.addColorStop(1, 'rgba(70,120,150,0.85)'); c.fillStyle = wg; c.fillRect(x, y, w * Math.min(1, g * 1.6), h);
-    c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1; for (let i = 0; i < 4; i++) { const yy = y + h * (0.2 + i * 0.2) + Math.sin(t * 2 + i) * 2; c.beginPath(); c.moveTo(x + 4, yy); c.lineTo(x + Math.min(1, g * 1.6) * w - 4, yy); c.stroke(); } }
-  // mạ lúa
-  for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { const px = x + w * (k + 0.5) / 6, py = y + h * (r + 0.7) / 4.2, hh = S * (0.07 + 0.11 * g) * (0.8 + ((r * 7 + k * 3) % 5) / 10);
-    c.strokeStyle = g > 0.2 ? `rgb(${lerp(170, 70, g)},${lerp(160, 170, g)},${lerp(70, 50, g)})` : '#a89a52'; c.lineWidth = 1.4; for (const s of [-1, 0, 1]) { c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + s * hh * 0.25, py - hh * 0.6, px + s * hh * 0.45 + Math.sin(t * 1.5 + k + r) * g * 1.5, py - hh); c.stroke(); } }
-  c.restore(); c.restore();
+  const { x, y, w, h } = fieldRect(tg), g = tg.g, wet = clamp(g * 1.4, 0, 1);
+  c.save(); c.fillStyle = 'rgba(0,0,0,0.3)'; roundRect(c, x + 4, y + 6, w, h, 10); c.fill();
+  // bờ ruộng đắp đất phủ cỏ
+  const dike = c.createLinearGradient(x, y - 6, x, y + h + 6); dike.addColorStop(0, '#8a6a40'); dike.addColorStop(1, '#5e4526'); c.fillStyle = dike; roundRect(c, x - 6, y - 6, w + 12, h + 12, 12); c.fill();
+  c.strokeStyle = '#6c9a3a'; c.lineWidth = 3; roundRect(c, x - 5, y - 5, w + 10, h + 10, 11); c.stroke();
+  // mặt ruộng: đất khô nứt → bùn ướt → nước phản chiếu trời
+  const dry = c.createLinearGradient(x, y, x, y + h); dry.addColorStop(0, '#c9a874'); dry.addColorStop(1, '#a8834f'); c.fillStyle = dry; roundRect(c, x, y, w, h, 8); c.fill();
+  c.save(); roundRect(c, x, y, w, h, 8); c.clip();
+  c.globalAlpha = 1 - wet; c.strokeStyle = 'rgba(80,55,25,0.55)'; c.lineWidth = 1; const R = mulberry(tg.row + 5); for (let i = 0; i < 16; i++) { let px = x + R() * w, py = y + R() * h; c.beginPath(); c.moveTo(px, py); for (let k = 0; k < 3; k++) { px += (R() - 0.5) * S * 0.35; py += (R() - 0.5) * S * 0.35; c.lineTo(px, py); } c.stroke(); } c.globalAlpha = 1;
+  if (g > 0) { const fw = w * Math.min(1, g * 1.6); const mud = c.createLinearGradient(x, y, x, y + h); mud.addColorStop(0, 'rgba(120,150,170,0.92)'); mud.addColorStop(0.5, 'rgba(85,125,140,0.92)'); mud.addColorStop(1, 'rgba(70,100,110,0.92)'); c.fillStyle = mud; c.fillRect(x, y, fw, h);
+    c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.ellipse(x + fw * 0.55, y + h * 0.2, fw * 0.35, h * 0.07, 0, 0, TAU); c.fill(); // ánh trời
+    c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1; for (let i = 0; i < 6; i++) { const yy = y + h * (0.12 + i * 0.16) + Math.sin(t * 2 + i) * 2; c.beginPath(); c.moveTo(x + 4, yy); c.lineTo(x + fw - 4, yy); c.stroke(); }
+    if (g < 1) { c.fillStyle = 'rgba(255,255,255,0.6)'; for (let i = 0; i < 6; i++) { const yy = y + h * (i + 0.5) / 6; c.beginPath(); c.arc(x + fw + Math.sin(t * 9 + i) * 2, yy, 2 + Math.sin(t * 7 + i * 2), 0, TAU); c.fill(); } } }
+  // khóm lúa: hàng lối thẳng, lá cong, khi đủ nước thì xanh tốt và trổ bông
+  const nx = 6, ny = Math.max(3, Math.round(h / S * 3)), grow = 0.45 + 0.55 * g;
+  for (let r = 0; r < ny; r++) for (let k = 0; k < nx; k++) { const px = x + w * (k + 0.5) / nx + ((r % 2) ? w / nx * 0.15 : 0), py = y + h * (r + 0.85) / (ny + 0.1), sz = S * 0.36 * grow * (0.85 + ((r * 7 + k * 3) % 5) / 18), sway = Math.sin(t * 1.6 + k * 0.7 + r * 0.4) * (0.06 + g * 0.06);
+    const col = g > 0.15 ? [lerp(150, 62, g), lerp(150, 160, g), lerp(70, 45, g)] : [165, 150, 80];
+    if (g > 0.1) { c.fillStyle = 'rgba(30,60,70,0.25)'; c.beginPath(); c.ellipse(px, py + 1, sz * 0.22, sz * 0.06, 0, 0, TAU); c.fill(); }
+    for (let l = -3; l <= 3; l++) { const a = l * 0.2 + sway, len = sz * (1 - Math.abs(l) * 0.09); c.strokeStyle = `rgb(${col[0] + l * 4},${col[1] + Math.abs(l) * 5},${col[2]})`; c.lineWidth = Math.max(1, S * 0.018); c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + Math.sin(a) * len * 0.4, py - len * 0.6, px + Math.sin(a * 1.8) * len * 0.75, py - len * Math.cos(a) * 0.95); c.stroke(); }
+    if (g > 0.7) { const kk = (g - 0.7) / 0.3; c.fillStyle = `rgba(222,190,90,${kk})`; for (const sd of [-1, 1]) { const bx = px + sd * sz * 0.12 + Math.sin(sway) * sz * 0.5, by = py - sz * 0.92; for (let q = 0; q < 5; q++) { c.beginPath(); c.ellipse(bx + sd * q * sz * 0.04, by + q * sz * 0.06, sz * 0.022, sz * 0.035, sd * 0.6, 0, TAU); c.fill(); } } } }
+  c.restore();
+  // ếch/cò khi ruộng đầy nước
+  if (g >= 1) { const bx = x + w * 0.78, by = y + h * 0.35 + Math.sin(t * 0.6) * 2; c.strokeStyle = '#333'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, by + S * 0.1); c.lineTo(bx - 2, by + S * 0.28); c.moveTo(bx + 3, by + S * 0.1); c.lineTo(bx + 4, by + S * 0.28); c.stroke();
+    c.fillStyle = '#f5f5f5'; c.beginPath(); c.ellipse(bx, by, S * 0.13, S * 0.08, -0.2, 0, TAU); c.fill(); c.beginPath(); c.moveTo(bx + S * 0.08, by - S * 0.03); c.quadraticCurveTo(bx + S * 0.14, by - S * 0.2, bx + S * 0.12, by - S * 0.24); c.lineWidth = S * 0.035; c.strokeStyle = '#f5f5f5'; c.stroke(); c.fillStyle = '#f5f5f5'; c.beginPath(); c.arc(bx + S * 0.12, by - S * 0.25, S * 0.04, 0, TAU); c.fill(); c.fillStyle = '#f2a33a'; c.beginPath(); c.moveTo(bx + S * 0.15, by - S * 0.26); c.lineTo(bx + S * 0.26, by - S * 0.23); c.lineTo(bx + S * 0.15, by - S * 0.23); c.fill(); }
+  c.restore();
 }
 function drawWater(c, t) {
-  if (!flow) return; const T = flowT * SPEED, ww = S * 0.22, h = S / 2, E = [[0, -h], [h, 0], [0, h], [-h, 0]];
-  const wcol = 'rgba(58,140,200,0.9)';
+  if (!flow) return; const T = flowT * SPEED, ww = S * 0.26, h = S / 2, E = [[0, -h], [h, 0], [0, h], [-h, 0]];
+  const wcol = '#3f8fc4';
   // dòng vào từ giếng
   const iy = GY + (src + 0.5) * S, fin = clamp(T * 2, 0, 1); c.lineCap = 'round'; c.strokeStyle = wcol; c.lineWidth = ww; c.beginPath(); c.moveTo(GX - S * 0.75, iy); c.lineTo(GX - S * 0.75 + S * 0.75 * fin, iy); c.stroke();
   for (const [cell, info] of flow.cells) { const f = clamp(T - info.d, 0, 1); if (f <= 0) continue; const b = bitsOf(cell), cx = GX + (cell.x + 0.5) * S, cy = GY + (cell.y + 0.5) * S, ds = [0, 1, 2, 3].filter(d => b & (1 << d));
     c.save(); c.translate(cx, cy); c.lineCap = 'round'; c.lineJoin = 'round';
-    const paint = (pathFn, len, frac, shimmer) => { if (frac <= 0) return; c.setLineDash([len * frac, len * 3]); c.lineDashOffset = 0; c.strokeStyle = wcol; c.lineWidth = ww; pathFn(); c.stroke();
-      c.strokeStyle = 'rgba(160,215,250,0.9)'; c.lineWidth = ww * 0.35; pathFn(); c.stroke();
-      if (frac >= 1 && shimmer) { c.setLineDash([S * 0.04, S * 0.11, S * 0.07, S * 0.19]); c.lineDashOffset = -t * S * 0.9; c.strokeStyle = 'rgba(235,248,255,0.32)'; c.lineWidth = ww * 0.12; pathFn(); c.stroke(); } };
+    const paint = (pathFn, len, frac, shimmer) => { if (frac <= 0) return; c.setLineDash([len * frac, len * 3]); c.lineDashOffset = 0; c.strokeStyle = '#2a6f9e'; c.lineWidth = ww; pathFn(); c.stroke();
+      c.strokeStyle = '#3f8fc4'; c.lineWidth = ww * 0.72; pathFn(); c.stroke(); c.strokeStyle = 'rgba(120,190,230,0.55)'; c.lineWidth = ww * 0.36; pathFn(); c.stroke();
+      if (frac >= 1 && shimmer) { c.setLineDash([S * 0.02, S * 0.05, S * 0.035, S * 0.09, S * 0.015, S * 0.07]); c.lineDashOffset = -t * S * 1.1; c.strokeStyle = 'rgba(230,246,255,0.22)'; c.lineWidth = ww * 0.5; pathFn(); c.stroke();
+        c.setLineDash([S * 0.03, S * 0.13, S * 0.02, S * 0.08]); c.lineDashOffset = -t * S * 0.7 + S * 0.05; c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = ww * 0.14; pathFn(); c.stroke(); } };
     if (ds.length === 2 && (ds[1] - ds[0]) % 2 === 1) { const a = info.ent, o = ds[0] === a ? ds[1] : ds[0]; paint(() => { c.beginPath(); c.moveTo(E[a][0], E[a][1]); c.arcTo(0, 0, E[o][0], E[o][1], h); c.lineTo(E[o][0], E[o][1]); }, Math.PI * h / 2, f, true); }
     else { paint(() => { c.beginPath(); c.moveTo(E[info.ent][0], E[info.ent][1]); c.lineTo(0, 0); }, h, Math.min(1, f * 2), true); for (const d of ds) if (d !== info.ent) paint(() => { c.beginPath(); c.moveTo(0, 0); c.lineTo(E[d][0], E[d][1]); }, h, Math.max(0, f * 2 - 1), true); }
     c.setLineDash([]); if (f < 1) { c.fillStyle = 'rgba(255,255,255,0.7)'; } c.restore(); }
   // ra ruộng
-  for (const hit of flow.hits) { const f = clamp(T - hit.t, 0, 1); if (f <= 0) continue; const tg = targets[hit.ti], y = GY + (tg.row + 0.5) * S, x0 = GX + cols * S; c.strokeStyle = wcol; c.lineWidth = ww; c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + S * 0.4 * f, y); c.stroke(); }
+  for (const hit of flow.hits) { const f = clamp(T - hit.t, 0, 1); if (f <= 0) continue; const tg = targets[hit.ti], y = GY + (tg.row + 0.5) * S, x0 = GX + cols * S; c.strokeStyle = wcol; c.lineWidth = ww; c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + S * 0.32 * f, y); c.stroke(); }
 }
 function drawPuddles(c, t) { for (const p of puddles) { const r = p.r * S; const g = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, r); g.addColorStop(0, 'rgba(80,160,220,0.75)'); g.addColorStop(0.7, 'rgba(60,130,190,0.55)'); g.addColorStop(1, 'rgba(60,120,170,0)'); c.fillStyle = g; c.globalAlpha = p.a; c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.8, 0, 0, TAU); c.fill();
   c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 1; const q = (t * 0.8) % 1; c.beginPath(); c.ellipse(p.x, p.y, r * q * 0.8, r * q * 0.6, 0, 0, TAU); c.stroke(); c.globalAlpha = 1; } }
@@ -457,15 +513,28 @@ let waterSnd = null, bubbleT = 0;
 const sfx = {
   rotate(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.14, 0.3, { type: 'bandpass', f0: 1400, f1: 500, q: 1.5, dest: p }); modal(t + 0.1, rand(170, 210), 0.3, MAT.stone, 0.14, p, { nzf: 900 }); nz(t + 0.1, 0.05, 0.15, { type: 'lowpass', f0: 400, dest: p }); },
   locked(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); modal(t, 520, 0.18, MAT.metal, 0.25, p); modal(t + 0.08, 520, 0.12, MAT.metal, 0.2, p); },
-  valve() { if (!ok()) return; const t = AC.currentTime; const o = osc('sawtooth', 620, t, 0.5, 0.045, { lp: 1800, slide: 880, q: 6 }); for (let i = 0; i < 4; i++) modal(t + i * 0.11, 380 + i * 20, 0.08, MAT.metal, 0.08); nz(t + 0.35, 1.3, 0.45, { type: 'lowpass', f0: 1800, f1: 500, attack: 0.1 }); nz(t + 0.35, 0.8, 0.2, { type: 'bandpass', f0: 3000, f1: 1500, q: 0.8 }); },
+  valve() { if (!ok()) return; const t = AC.currentTime, p = panTo(GX - S * 0.4); // vô lăng van gang rít ken két, ren trục kêu lách cách
+    modal(t, 210, 0.35, MAT.metal, 0.35, p, { nzk: 1, nzf: 1200 }); // tay nắm vào van "cạch"
+    for (const [t0, f0] of [[0.05, 540], [0.42, 610]]) { const o = AC.createOscillator(), g = AC.createGain(), bp = AC.createBiquadFilter(), vib = AC.createOscillator(), vg = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t + t0); o.frequency.linearRampToValueAtTime(f0 * 1.35, t + t0 + 0.32); vib.frequency.value = 31; vg.gain.value = f0 * 0.05; vib.connect(vg); vg.connect(o.frequency); bp.type = 'bandpass'; bp.frequency.value = f0 * 2.2; bp.Q.value = 7;
+      g.gain.setValueAtTime(0.0001, t + t0); g.gain.linearRampToValueAtTime(0.16, t + t0 + 0.04); g.gain.setValueAtTime(0.16, t + t0 + 0.24); g.gain.exponentialRampToValueAtTime(0.0001, t + t0 + 0.36); o.connect(bp); bp.connect(g); g.connect(p); o.start(t + t0); vib.start(t + t0); o.stop(t + t0 + 0.4); vib.stop(t + t0 + 0.4); }
+    for (let i = 0; i < 10; i++) { const tt = t + 0.05 + i * 0.075; modal(tt, rand(900, 1200), 0.05, MAT.metal, 0.04, p); nz(tt, 0.015, 0.08, { type: 'highpass', f0: 2500, dest: p }); }
+    nz(t + 0.78, 0.25, 0.35, { type: 'highpass', f0: 2500, f1: 5000, dest: p }); // xì hơi khi nước bắt đầu tuôn
+    nz(t + 0.82, 1.6, 0.7, { type: 'lowpass', f0: 2200, f1: 600, attack: 0.08, dest: p }); nz(t + 0.82, 1.1, 0.3, { type: 'bandpass', f0: 3000, f1: 1200, q: 0.8, dest: p }); },
   leak(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.5, 0.4, { type: 'bandpass', f0: 1600, f1: 700, q: 0.9, dest: p }); for (let i = 0; i < 6; i++) osc('sine', rand(500, 900), t + 0.2 + i * rand(0.08, 0.16), 0.05, 0.08, { slide: rand(1200, 1800), dest: p }); },
   field(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.6, 0.3, { type: 'lowpass', f0: 1200, f1: 300, dest: p }); for (let i = 0; i < 3; i++) { const f = rand(140, 190); osc('square', f, t + 0.5 + i * 0.22, 0.12, 0.06, { lp: 700, slide: f * 0.8, dest: p }); } },
   birds() { if (!ok()) return; const t = AC.currentTime; for (let i = 0; i < 8; i++) osc('sine', rand(2600, 3600), t + i * 0.09, 0.07, 0.05, { slide: rand(3800, 4800), rev: 0.4 }); }
 };
-function waterStart() { if (!ok() || waterSnd) return; const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.9; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; const g = AC.createGain(); g.gain.value = 0.0001;
-  const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = 0.7; lg.gain.value = 250; l.connect(lg); lg.connect(bp.frequency); s.connect(bp); bp.connect(lp); lp.connect(g); g.connect(sfxBus); s.start(t); l.start(t); g.gain.setTargetAtTime(0.22, t, 0.3); waterSnd = { s, g, l }; }
-function waterStop() { if (!waterSnd) return; const w = waterSnd; waterSnd = null; const t = AC.currentTime; w.g.gain.setTargetAtTime(0.0001, t, 0.4); w.s.stop(t + 2); w.l.stop(t + 2); }
-function bubble(x) { if (!ok()) return; const t = AC.currentTime, f = rand(300, 700); osc('sine', f, t, rand(0.03, 0.07), rand(0.03, 0.07), { slide: f * rand(1.8, 2.6), dest: panTo(x) }); }
+function waterLayer(type, f, q, gain, lfoF, lfoD) { const s0 = AC.createBufferSource(); s0.buffer = noiseBuf; s0.loop = true; s0.loopStart = Math.random(); const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = gain;
+  const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = lfoF; lg.gain.value = lfoD; l.connect(lg); lg.connect(fl.frequency); s0.connect(fl); fl.connect(g); s0.start(); l.start(); return { s0, l, g }; }
+function waterStart() { if (!ok() || waterSnd) return; const t = AC.currentTime, out = AC.createGain(); out.gain.value = 0.0001; out.connect(sfxBus);
+  const L = [waterLayer('lowpass', 420, 0.7, 0.9, 0.23, 120), waterLayer('bandpass', 900, 1.1, 0.55, 0.9, 380), waterLayer('bandpass', 2300, 1.4, 0.22, 1.7, 700), waterLayer('highpass', 5200, 0.6, 0.07, 0.4, 900)];
+  for (const l of L) l.g.connect(out); out.gain.setTargetAtTime(0.42, t, 0.25); waterSnd = { out, L }; }
+function waterStop() { if (!waterSnd) return; const w = waterSnd; waterSnd = null; const t = AC.currentTime; w.out.gain.setTargetAtTime(0.0001, t, 0.45); for (const l of w.L) { l.s0.stop(t + 2.5); l.l.stop(t + 2.5); } setTimeout(() => { try { w.out.disconnect(); } catch (e) {} }, 2700); }
+// tiếng suối nhỏ róc rách từ giếng – luôn có khi đang chơi
+let amb = null;
+function ambUpdate(on) { if (!AC || muted) { if (amb) { amb.out.gain.setTargetAtTime(0.0001, AC.currentTime, 0.2); } return; } if (!amb) { if (!on || !ok()) return; const out = AC.createGain(); out.gain.value = 0.0001; out.connect(sfxBus); const L = [waterLayer('bandpass', 1500, 1.6, 0.5, 2.3, 600), waterLayer('bandpass', 3200, 2, 0.2, 3.1, 900)]; for (const l of L) l.g.connect(out); amb = { out, L }; }
+  amb.out.gain.setTargetAtTime(on ? 0.06 : 0.0001, AC.currentTime, 0.4); }
+function bubble(x, v) { if (!ok()) return; const t = AC.currentTime, f = rand(280, 750); osc('sine', f, t, rand(0.03, 0.08), (v || 1) * rand(0.06, 0.12), { slide: f * rand(1.8, 2.8), dest: panTo(x) }); }
 
 /* ---------------- luồng chơi ---------------- */
 function loadLevel(i) {
@@ -482,7 +551,7 @@ function tapAt(x, y, ccw) {
   cell.r += ccw ? -1 : 1; moves++; sfx.rotate(x); for (let i = 0; i < 5; i++) parts.push({ x: x + rand(-8, 8), y: y + rand(-8, 8), vx: rand(-40, 40), vy: rand(-60, -10), r: rand(1, 2.4), life: 0.5, col: '#b49a74' }); updHud();
 }
 function openValve() {
-  if (state !== 'edit') return; state = 'flow'; flow = computeFlow(); flowT = 0; sfx.valve(); setTimeout(waterStart, 350); updHud();
+  if (state !== 'edit') return; state = 'valve'; valveT = 0; flow = computeFlow(); flowT = 0; sfx.valve(); setTimeout(waterStart, 800); updHud();
   flow.leakDone = new Set(); flow.hitDone = new Set();
 }
 function finishFlow() {
@@ -531,8 +600,10 @@ const GAME = {
     for (const c of cells) { const ta = c.r * Math.PI / 2; c.a += (ta - c.a) * Math.min(1, dt * 16); }
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; } parts = parts.filter(p => p.life > 0);
     if (ctlMode === 'camera') hover = cellFromXY(ptr.x, ptr.y);
-    if (state === 'flow') { flowT += dt; valveA += dt * 4 * Math.max(0, 1 - flowT); const T = flowT * SPEED;
-      bubbleT -= dt; if (bubbleT <= 0) { bubbleT = rand(0.05, 0.18); bubble(rand(GX, GX + cols * S)); }
+    ambUpdate(app === 'play');
+    if (state === 'valve') { valveT += dt; valveA += dt * 7 * Math.min(1, valveT * 4); if (valveT >= 0.8) state = 'flow'; }
+    if (state === 'flow') { flowT += dt; valveA += dt * 5 * Math.max(0, 1 - flowT); const T = flowT * SPEED;
+      bubbleT -= dt; if (bubbleT <= 0) { bubbleT = rand(0.04, 0.12); bubble(rand(GX, GX + cols * S)); if (Math.random() < 0.3) bubble(GX + cols * S + S, 0.7); }
       for (const [i, lk] of flow.leaks.entries()) if (T >= lk.t && !flow.leakDone.has(i)) { flow.leakDone.add(i); puddles.push({ x: lk.x, y: lk.y, r: 0.05, a: 1, grow: 1 }); sfx.leak(lk.x); }
       for (const [i, h] of flow.hits.entries()) if (T >= h.t + 0.3 && !flow.hitDone.has(i)) { flow.hitDone.add(i); targets[h.ti].hit = 1; sfx.field(GX + cols * S); }
       const firstLeak = flow.leaks.length ? Math.min(...flow.leaks.map(l => l.t)) : Infinity;
