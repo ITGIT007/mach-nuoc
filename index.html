@@ -55,7 +55,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud" class="hidden"><div id="hudL"></div><div id="hudR"><button class="hbtn big" id="btnGo">🚰 Mở van</button><button class="hbtn" id="btnUndo" title="Xếp lại từ đầu">↺</button><button class="hbtn" id="btnMenu" title="Menu">☰</button><button class="hbtn" id="btnMusic" title="Bật/tắt nhạc nền">🎵</button><button class="hbtn" id="btnMute" title="Âm thanh">🔊</button><button class="hbtn" id="btnFull" title="Toàn màn hình">⛶</button></div></div>
+<div id="hud" class="hidden"><div id="hudL"></div><div id="hudR"><button class="hbtn big" id="btnGo">🌊 Mở cửa xả</button><button class="hbtn" id="btnUndo" title="Xếp lại từ đầu">↺</button><button class="hbtn" id="btnMenu" title="Menu">☰</button><button class="hbtn" id="btnMusic" title="Bật/tắt nhạc nền">🎵</button><button class="hbtn" id="btnMute" title="Âm thanh">🔊</button><button class="hbtn" id="btnFull" title="Toàn màn hình">⛶</button></div></div>
 <div id="cam" class="hidden"><video id="video" playsinline muted></video><canvas id="camOverlay" width="160" height="120"></canvas><div id="camChip">…</div></div>
 <div id="toast"></div>
 <div id="screen"><div id="card"></div></div>
@@ -286,7 +286,7 @@ const NLV = 24;
 const prog = loadLS('mn_prog', { stars: {}, best: {} });
 let LV = 0, cols = 4, rows = 4, cells = [], src = 0, targets = [], minMoves = 0, moves = 0, fixedN = 0;
 let S = 60, GX = 0, GY = 0, caches = {}, groundCv = null, stonePat = null, hover = null;
-let valveT = 0, flow = null, flowT = 0, valveA = 0, state = 'edit', endT = 0, leaks = 0, startTime = 0, banner = null;
+let gateL = 0, valveT = 0, flow = null, flowT = 0, valveA = 0, state = 'edit', endT = 0, leaks = 0, startTime = 0, banner = null;
 let parts = [], puddles = [];
 const fields = [];
 
@@ -431,14 +431,28 @@ function drawWell(c, t) {
   c.save(); c.beginPath(); c.arc(cx, cy, r * 0.78, 0, TAU); c.clip(); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.5;
   for (let i = 0; i < 3; i++) { const p = (t * 0.45 + i / 3) % 1; c.globalAlpha = 1 - p; c.beginPath(); c.arc(cx + r * 0.1, cy - r * 0.05, p * r * 0.8, 0, TAU); c.stroke(); } c.globalAlpha = 1;
   c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.ellipse(cx - r * 0.3, cy - r * 0.35, r * 0.25, r * 0.08, -0.5, 0, TAU); c.fill(); c.restore();
-  // van tay quay bằng gang
-  const vx = GX - S * 0.38, vy = cy, vr = S * 0.26; c.save(); c.translate(vx, vy);
-  c.fillStyle = '#3b3b3b'; c.fillRect(-S * 0.05, -S * 0.34, S * 0.1, S * 0.68);
-  c.rotate(valveA); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = S * 0.075; c.beginPath(); c.arc(2, 3, vr, 0, TAU); c.stroke();
-  const vg = c.createLinearGradient(-vr, -vr, vr, vr); vg.addColorStop(0, '#e57373'); vg.addColorStop(0.5, '#b71c1c'); vg.addColorStop(1, '#5d0b0b');
-  c.strokeStyle = vg; c.lineWidth = S * 0.065; c.beginPath(); c.arc(0, 0, vr, 0, TAU); c.stroke(); c.lineWidth = S * 0.04; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(k * TAU / 3) * vr, Math.sin(k * TAU / 3) * vr); c.stroke(); }
-  c.fillStyle = '#8d1b1b'; c.beginPath(); c.arc(0, 0, S * 0.06, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.arc(-S * 0.015, -S * 0.02, S * 0.02, 0, TAU); c.fill(); c.restore();
-  if (state === 'edit') { const pulse = 0.5 + Math.sin(t * 4) * 0.5; c.strokeStyle = `rgba(255,235,59,${0.35 + pulse * 0.5})`; c.lineWidth = 3; c.beginPath(); c.arc(vx, vy, vr + 8 + pulse * 3, 0, TAU); c.stroke(); }
+}
+function drawGate(c, t) { // cửa xả gỗ trong khung trụ đá, kéo lên bằng tời quay tay (nhìn chéo 3/4)
+  const gx = GX - S * 0.3, cy = GY + (src + 0.5) * S, hw = S * 0.36, lift = gateL, postH = S * 1.05, pw = S * 0.2;
+  // bọt trắng khi nước xả qua khe cửa
+  if (lift > 0.05 && (state === 'flow' || state === 'valve' || state === 'won')) { c.save(); for (let i = 0; i < 9; i++) { const ph = (t * 2.2 + i / 9) % 1; c.globalAlpha = (1 - ph) * 0.8 * Math.min(1, lift * 2); c.fillStyle = '#f4fbff'; c.beginPath(); c.arc(gx + S * 0.06 + ph * S * 0.35, cy + Math.sin(i * 2.3 + t * 5) * S * 0.12, S * (0.03 + 0.03 * (1 - ph)), 0, TAU); c.fill(); } c.restore(); }
+  // hai trụ đá + xà ngang
+  for (const sd of [-1, 1]) { const px = gx - pw / 2, py = cy + sd * (hw + pw * 0.2) - pw / 2; c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 4, py - postH + 6, pw, postH + pw * 0.5);
+    const g = c.createLinearGradient(px, 0, px + pw, 0); g.addColorStop(0, '#9c968c'); g.addColorStop(0.5, '#d5d0c6'); g.addColorStop(1, '#6f6a62'); c.fillStyle = g; c.fillRect(px, py - postH, pw, postH + pw * 0.6); c.strokeStyle = 'rgba(40,36,30,0.5)'; c.lineWidth = 1; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(px, py - postH + k * postH / 4); c.lineTo(px + pw, py - postH + k * postH / 4); c.stroke(); } c.strokeRect(px, py - postH, pw, postH + pw * 0.6); }
+  const topY = cy - hw - pw * 0.2 - postH, by = topY - pw * 0.3; const bg = c.createLinearGradient(0, by, 0, by + pw * 0.8); bg.addColorStop(0, '#8a5a32'); bg.addColorStop(1, '#4e3018'); c.fillStyle = bg; 
+  c.fillStyle = bg; roundRect(c, gx - pw * 0.7, topY - pw * 0.55, pw * 1.4, (hw + pw * 0.2) * 2 + pw * 0.9 - 0, 4); c.fill();
+  // tấm cửa gỗ (dâng lên khi mở)
+  const off = lift * S * 0.62, gy0 = cy - hw - off, gh = hw * 2, pwd = S * 0.24; c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(gx - pwd / 2 + 4, cy - hw + 5, pwd, gh - off * 0.3);
+  const pg = c.createLinearGradient(gx - pwd / 2, 0, gx + pwd / 2, 0); pg.addColorStop(0, '#6d4524'); pg.addColorStop(0.45, '#c08a55'); pg.addColorStop(1, '#5a381c'); c.fillStyle = pg; c.fillRect(gx - pwd / 2, gy0, pwd, gh);
+  c.strokeStyle = 'rgba(40,20,5,0.6)'; c.lineWidth = 1; for (let k = 1; k < 5; k++) { c.beginPath(); c.moveTo(gx - pwd / 2, gy0 + gh * k / 5); c.lineTo(gx + pwd / 2, gy0 + gh * k / 5); c.stroke(); } c.fillStyle = '#37474f'; for (const yy of [gy0 + gh * 0.12, gy0 + gh * 0.88]) { c.fillRect(gx - pwd / 2 - 1, yy - 3, pwd + 2, 6); c.fillStyle = '#90a4ae'; c.fillRect(gx - pwd / 2 - 1, yy - 3, pwd + 2, 1.5); c.fillStyle = '#37474f'; }
+  if (lift > 0.05) { c.fillStyle = 'rgba(30,20,10,0.35)'; c.fillRect(gx - pwd / 2, cy + hw - off, pwd, Math.min(off, S * 0.08)); }
+  // ty ren + tời quay tay
+  c.strokeStyle = '#555'; c.lineWidth = 3; c.beginPath(); c.moveTo(gx, gy0); c.lineTo(gx, topY - pw * 0.9); c.stroke();
+  const wx = gx, wy = topY - pw * 0.95, wr = S * 0.22; c.save(); c.translate(wx, wy); c.rotate(valveA); c.strokeStyle = '#263238'; c.lineWidth = S * 0.04; c.beginPath(); c.arc(0, 0, wr, 0, TAU); c.stroke(); c.strokeStyle = '#90a4ae'; c.lineWidth = S * 0.025; c.beginPath(); c.arc(0, 0, wr, 0, TAU); c.stroke(); for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(k * TAU / 4) * wr, Math.sin(k * TAU / 4) * wr); c.stroke(); }
+  c.fillStyle = '#c62828'; c.beginPath(); c.arc(wr, 0, S * 0.04, 0, TAU); c.fill(); c.restore();
+  // biển "CỬA XẢ" + gợi ý bấm
+  c.font = `900 ${Math.max(9, S * 0.13)}px "Segoe UI", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; const lw = c.measureText('CỬA XẢ').width + 10; c.fillStyle = '#f5e6c8'; roundRect(c, gx - lw / 2, cy + hw + pw * 0.9, lw, S * 0.2, 4); c.fill(); c.strokeStyle = '#6d4524'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#5d3a1a'; c.fillText('CỬA XẢ', gx, cy + hw + pw * 0.9 + S * 0.1);
+  if (state === 'edit') { const pulse = 0.5 + Math.sin(t * 4) * 0.5; c.strokeStyle = `rgba(255,235,59,${0.35 + pulse * 0.5})`; c.lineWidth = 3; roundRect(c, gx - S * 0.3, topY - S * 0.45, S * 0.6, cy + hw - topY + S * 0.6, 10); c.stroke(); }
 }
 function fieldRect(tg) { // ruộng to: lấn sang nửa khoảng trống với ruộng bên cạnh (tối đa ±0.9 hàng)
   const rs = targets.map(q => q.row).sort((a, b) => a - b), k = rs.indexOf(tg.row), r = tg.row;
@@ -467,10 +481,33 @@ function drawField(c, tg, t) {
     for (let l = -3; l <= 3; l++) { const a = l * 0.2 + sway, len = sz * (1 - Math.abs(l) * 0.09); c.strokeStyle = `rgb(${col[0] + l * 4},${col[1] + Math.abs(l) * 5},${col[2]})`; c.lineWidth = Math.max(1, S * 0.018); c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + Math.sin(a) * len * 0.4, py - len * 0.6, px + Math.sin(a * 1.8) * len * 0.75, py - len * Math.cos(a) * 0.95); c.stroke(); }
     if (g > 0.7) { const kk = (g - 0.7) / 0.3; c.fillStyle = `rgba(222,190,90,${kk})`; for (const sd of [-1, 1]) { const bx = px + sd * sz * 0.12 + Math.sin(sway) * sz * 0.5, by = py - sz * 0.92; for (let q = 0; q < 5; q++) { c.beginPath(); c.ellipse(bx + sd * q * sz * 0.04, by + q * sz * 0.06, sz * 0.022, sz * 0.035, sd * 0.6, 0, TAU); c.fill(); } } } }
   c.restore();
+  drawCreatures(c, tg, x, y, w, h, g, t);
   // ếch/cò khi ruộng đầy nước
   if (g >= 1) { const bx = x + w * 0.78, by = y + h * 0.35 + Math.sin(t * 0.6) * 2; c.strokeStyle = '#333'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, by + S * 0.1); c.lineTo(bx - 2, by + S * 0.28); c.moveTo(bx + 3, by + S * 0.1); c.lineTo(bx + 4, by + S * 0.28); c.stroke();
     c.fillStyle = '#f5f5f5'; c.beginPath(); c.ellipse(bx, by, S * 0.13, S * 0.08, -0.2, 0, TAU); c.fill(); c.beginPath(); c.moveTo(bx + S * 0.08, by - S * 0.03); c.quadraticCurveTo(bx + S * 0.14, by - S * 0.2, bx + S * 0.12, by - S * 0.24); c.lineWidth = S * 0.035; c.strokeStyle = '#f5f5f5'; c.stroke(); c.fillStyle = '#f5f5f5'; c.beginPath(); c.arc(bx + S * 0.12, by - S * 0.25, S * 0.04, 0, TAU); c.fill(); c.fillStyle = '#f2a33a'; c.beginPath(); c.moveTo(bx + S * 0.15, by - S * 0.26); c.lineTo(bx + S * 0.26, by - S * 0.23); c.lineTo(bx + S * 0.15, by - S * 0.23); c.fill(); }
   c.restore();
+}
+function updCreatures(dt, t) {
+  for (const tg of targets) { const { x, y, w, h } = fieldRect(tg);
+    if (!tg.fish) { tg.fish = []; tg.crabs = []; for (let i = 0; i < 4; i++) tg.fish.push({ x: x + rand(0.2, 0.8) * w, y: y + rand(0.2, 0.8) * h, a: rand(0, TAU), v: rand(10, 22), s: rand(0.7, 1.1), turn: 0, col: [['#5a4a22', '#e0a640', '#a86a1c'], ['#3d4a40', '#9fb39a', '#5f6e5a'], ['#7a2e10', '#f08a3c', '#c0541c'], ['#2f3a44', '#c9d3da', '#7d8a94']][i % 4] }); for (let i = 0; i < 2; i++) tg.crabs.push({ u: rand(0, 1), side: i ? 1 : 0, dir: Math.random() < 0.5 ? -1 : 1, v: rand(6, 14), pause: rand(0, 2), ph: rand(0, 6) }); }
+    for (const f of tg.fish) { f.turn += (Math.random() - 0.5) * dt * 6; f.turn = clamp(f.turn, -1.5, 1.5); f.a += f.turn * dt; const sp = f.v * U * (tg.g > 0.5 ? 1 : 0.3) * (Math.random() < 0.01 ? 3 : 1); f.x += Math.cos(f.a) * sp * dt; f.y += Math.sin(f.a) * sp * dt;
+      const m = S * 0.18; if (f.x < x + m || f.x > x + w - m) { f.a = Math.PI - f.a; f.x = clamp(f.x, x + m, x + w - m); } if (f.y < y + m || f.y > y + h - m) { f.a = -f.a; f.y = clamp(f.y, y + m, y + h - m); } }
+    for (const k of tg.crabs) { if (k.pause > 0) { k.pause -= dt; continue; } k.u += k.dir * k.v * U * dt / w; k.ph += dt * 14; if (k.u < 0.05 || k.u > 0.95) { k.dir *= -1; k.u = clamp(k.u, 0.05, 0.95); } if (Math.random() < dt * 0.4) { k.pause = rand(0.6, 2.2); if (Math.random() < 0.5) k.dir *= -1; } } }
+}
+function drawCreatures(c, tg, x, y, w, h, g, t) {
+  if (!tg.fish) return;
+  if (g > 0.3) for (const f of tg.fish) { const a = clamp((g - 0.3) * 2, 0, 1), L = S * 0.3 * f.s, wig = Math.sin(t * 12 + f.x * 0.1) * 0.35; c.save(); c.translate(f.x, f.y); c.rotate(f.a); c.globalAlpha = a;
+    c.fillStyle = 'rgba(20,40,50,0.25)'; c.beginPath(); c.ellipse(2, 3, L * 0.55, L * 0.2, 0, 0, TAU); c.fill(); // bóng dưới đáy
+    const bg = c.createLinearGradient(0, -L * 0.2, 0, L * 0.2); bg.addColorStop(0, f.col[0]); bg.addColorStop(0.55, f.col[1]); bg.addColorStop(1, f.col[2]); c.fillStyle = bg; c.beginPath(); c.ellipse(0, 0, L * 0.5, L * 0.18, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-L * 0.42, 0); c.lineTo(-L * 0.78, -L * 0.2 + wig * L * 0.2); c.lineTo(-L * 0.72, wig * L * 0.1); c.lineTo(-L * 0.78, L * 0.2 + wig * L * 0.2); c.closePath(); c.fill();
+    c.fillStyle = '#222'; c.beginPath(); c.arc(L * 0.32, -L * 0.05, L * 0.04, 0, TAU); c.fill(); c.restore();
+    if (Math.sin(t * 0.7 + f.s * 9) > 0.97) { c.strokeStyle = `rgba(255,255,255,${0.5 * a})`; c.lineWidth = 1; c.beginPath(); c.arc(f.x + Math.cos(f.a) * L * 0.5, f.y + Math.sin(f.a) * L * 0.5, (t * 20) % (S * 0.15), 0, TAU); c.stroke(); } }
+  for (const k of tg.crabs) { const cx = x + k.u * w, cy = k.side ? y + h + 1 : y - 1, r = S * 0.11, walk = k.pause > 0 ? 0 : Math.sin(k.ph); c.save(); c.translate(cx, cy);
+    c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(2, 3, r * 1.2, r * 0.6, 0, 0, TAU); c.fill();
+    c.strokeStyle = '#5a2a14'; c.lineWidth = Math.max(1, r * 0.18); for (const sd of [-1, 1]) for (let l = 0; l < 3; l++) { const lx = sd * r * 0.7, ly = (l - 1) * r * 0.35, sw = (l % 2 ? walk : -walk) * r * 0.25; c.beginPath(); c.moveTo(lx * 0.6, ly); c.lineTo(lx + sd * r * 0.5, ly + sw - r * 0.15); c.lineTo(lx + sd * r * 0.8, ly + sw + r * 0.25); c.stroke(); }
+    const cg = c.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r); cg.addColorStop(0, '#c97a4a'); cg.addColorStop(1, '#7a3a1c'); c.fillStyle = cg; c.beginPath(); c.ellipse(0, 0, r, r * 0.75, 0, 0, TAU); c.fill();
+    for (const sd of [-1, 1]) { c.fillStyle = '#8a4422'; c.beginPath(); c.ellipse(sd * r * 0.55, -r * 0.85 + (k.pause > 0 ? Math.sin(t * 6 + sd) * r * 0.1 : 0), r * 0.32, r * 0.24, sd * 0.4, 0, TAU); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(sd * r * 0.22, -r * 0.62, r * 0.1, 0, TAU); c.fill(); }
+    c.restore(); }
 }
 function drawWater(c, t) {
   if (!flow) return; const T = flowT * SPEED, ww = S * 0.26, h = S / 2, E = [[0, -h], [h, 0], [0, h], [-h, 0]];
@@ -502,7 +539,7 @@ function drawGame(c, t) {
     if (cell.rock) { c.drawImage(caches.rock, cx - S / 2 - pad, cy - S / 2 - pad); continue; }
     c.save(); c.translate(cx, cy); c.rotate(cell.a); c.drawImage(caches[cell.base], -S / 2 - pad, -S / 2 - pad); c.restore();
     if (cell.fixed) { c.fillStyle = '#4e4e4e'; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.arc(cx + sx * S * 0.38, cy + sy * S * 0.38, S * 0.045, 0, TAU); c.fill(); c.fillStyle = '#bdbdbd'; c.beginPath(); c.arc(cx + sx * S * 0.38 - 1, cy + sy * S * 0.38 - 1, S * 0.02, 0, TAU); c.fill(); c.fillStyle = '#4e4e4e'; } } }
-  drawWater(c, t); drawPuddles(c, t);
+  drawWater(c, t); drawPuddles(c, t); drawGate(c, t);
   if (hover && state === 'edit' && !hover.rock) { const x = GX + hover.x * S, y = GY + hover.y * S; c.strokeStyle = hover.fixed ? 'rgba(255,82,82,0.8)' : 'rgba(255,255,255,0.85)'; c.lineWidth = 3; roundRect(c, x + 3, y + 3, S - 6, S - 6, 8); c.stroke(); }
   for (const p of parts) { c.globalAlpha = clamp(p.life * 2, 0, 1); c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); } c.globalAlpha = 1;
   if (banner) { const a = clamp(banner.t < 0.25 ? banner.t / 0.25 : 2 - banner.t, 0, 1); c.globalAlpha = a; c.font = `900 ${40 * U}px "Segoe UI", sans-serif`; c.textAlign = 'center'; c.lineWidth = 6 * U; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.strokeText(banner.text, W / 2, H * 0.16 + 40 * U); c.fillStyle = '#fff'; c.fillText(banner.text, W / 2, H * 0.16 + 40 * U); if (banner.sub) { c.font = `700 ${16 * U}px "Segoe UI", sans-serif`; c.lineWidth = 4 * U; c.strokeText(banner.sub, W / 2, H * 0.16 + 66 * U); c.fillStyle = '#e3f2fd'; c.fillText(banner.sub, W / 2, H * 0.16 + 66 * U); } c.globalAlpha = 1; }
@@ -513,13 +550,14 @@ let waterSnd = null, bubbleT = 0;
 const sfx = {
   rotate(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.14, 0.3, { type: 'bandpass', f0: 1400, f1: 500, q: 1.5, dest: p }); modal(t + 0.1, rand(170, 210), 0.3, MAT.stone, 0.14, p, { nzf: 900 }); nz(t + 0.1, 0.05, 0.15, { type: 'lowpass', f0: 400, dest: p }); },
   locked(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); modal(t, 520, 0.18, MAT.metal, 0.25, p); modal(t + 0.08, 520, 0.12, MAT.metal, 0.2, p); },
-  valve() { if (!ok()) return; const t = AC.currentTime, p = panTo(GX - S * 0.4); // vô lăng van gang rít ken két, ren trục kêu lách cách
-    modal(t, 210, 0.35, MAT.metal, 0.35, p, { nzk: 1, nzf: 1200 }); // tay nắm vào van "cạch"
-    for (const [t0, f0] of [[0.05, 540], [0.42, 610]]) { const o = AC.createOscillator(), g = AC.createGain(), bp = AC.createBiquadFilter(), vib = AC.createOscillator(), vg = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t + t0); o.frequency.linearRampToValueAtTime(f0 * 1.35, t + t0 + 0.32); vib.frequency.value = 31; vg.gain.value = f0 * 0.05; vib.connect(vg); vg.connect(o.frequency); bp.type = 'bandpass'; bp.frequency.value = f0 * 2.2; bp.Q.value = 7;
-      g.gain.setValueAtTime(0.0001, t + t0); g.gain.linearRampToValueAtTime(0.16, t + t0 + 0.04); g.gain.setValueAtTime(0.16, t + t0 + 0.24); g.gain.exponentialRampToValueAtTime(0.0001, t + t0 + 0.36); o.connect(bp); bp.connect(g); g.connect(p); o.start(t + t0); vib.start(t + t0); o.stop(t + t0 + 0.4); vib.stop(t + t0 + 0.4); }
-    for (let i = 0; i < 10; i++) { const tt = t + 0.05 + i * 0.075; modal(tt, rand(900, 1200), 0.05, MAT.metal, 0.04, p); nz(tt, 0.015, 0.08, { type: 'highpass', f0: 2500, dest: p }); }
-    nz(t + 0.78, 0.25, 0.35, { type: 'highpass', f0: 2500, f1: 5000, dest: p }); // xì hơi khi nước bắt đầu tuôn
-    nz(t + 0.82, 1.6, 0.7, { type: 'lowpass', f0: 2200, f1: 600, attack: 0.08, dest: p }); nz(t + 0.82, 1.1, 0.3, { type: 'bandpass', f0: 3000, f1: 1200, q: 0.8, dest: p }); },
+  valve() { if (!ok()) return; const t = AC.currentTime, p = panTo(GX - S * 0.3); // tời kéo cửa lách cách rồi nước xả ào ạt
+    modal(t, 240, 0.3, MAT.metal, 0.3, p, { nzk: 1, nzf: 1500 });
+    for (let i = 0; i < 12; i++) { const tt = t + 0.04 + i * 0.062; modal(tt, rand(1300, 1700), 0.07, MAT.metal, 0.035, p); nz(tt, 0.012, 0.1, { type: 'highpass', f0: 3000, dest: p }); } // bánh cóc
+    nz(t + 0.05, 0.75, 0.12, { type: 'bandpass', f0: 500, f1: 900, q: 2, dest: p }); modal(t + 0.1, 150, 0.12, MAT.wood, 0.5, p); // gỗ cọ vào rãnh đá
+    const T0 = t + 0.72; // xả!
+    nz(T0, 3.2, 1.0, { type: 'lowpass', f0: 2600, f1: 700, attack: 0.05, hold: 0.6, dest: p }); nz(T0, 2.4, 0.5, { type: 'bandpass', f0: 1100, f1: 600, q: 0.7, attack: 0.04, hold: 0.4, dest: p });
+    nz(T0, 1.6, 0.35, { type: 'highpass', f0: 3500, f1: 2000, attack: 0.03, dest: p }); osc('sine', 62, T0, 0.6, 0.35, { slide: 40, dest: p }); modal(T0, 95, 0.3, [1, 1.7, 2.6], 0.4, p, { nzk: 1.5, nzf: 600 });
+    for (let i = 0; i < 14; i++) { const tt = T0 + 0.1 + Math.random() * 1.8, f = rand(200, 600); osc('sine', f, tt, rand(0.04, 0.09), rand(0.05, 0.1), { slide: f * rand(1.6, 2.4), dest: p }); } },
   leak(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.5, 0.4, { type: 'bandpass', f0: 1600, f1: 700, q: 0.9, dest: p }); for (let i = 0; i < 6; i++) osc('sine', rand(500, 900), t + 0.2 + i * rand(0.08, 0.16), 0.05, 0.08, { slide: rand(1200, 1800), dest: p }); },
   field(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.6, 0.3, { type: 'lowpass', f0: 1200, f1: 300, dest: p }); for (let i = 0; i < 3; i++) { const f = rand(140, 190); osc('square', f, t + 0.5 + i * 0.22, 0.12, 0.06, { lp: 700, slide: f * 0.8, dest: p }); } },
   birds() { if (!ok()) return; const t = AC.currentTime; for (let i = 0; i < 8; i++) osc('sine', rand(2600, 3600), t + i * 0.09, 0.07, 0.05, { slide: rand(3800, 4800), rev: 0.4 }); }
@@ -527,25 +565,26 @@ const sfx = {
 function waterLayer(type, f, q, gain, lfoF, lfoD) { const s0 = AC.createBufferSource(); s0.buffer = noiseBuf; s0.loop = true; s0.loopStart = Math.random(); const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = gain;
   const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = lfoF; lg.gain.value = lfoD; l.connect(lg); lg.connect(fl.frequency); s0.connect(fl); fl.connect(g); s0.start(); l.start(); return { s0, l, g }; }
 function waterStart() { if (!ok() || waterSnd) return; const t = AC.currentTime, out = AC.createGain(); out.gain.value = 0.0001; out.connect(sfxBus);
-  const L = [waterLayer('lowpass', 420, 0.7, 0.9, 0.23, 120), waterLayer('bandpass', 900, 1.1, 0.55, 0.9, 380), waterLayer('bandpass', 2300, 1.4, 0.22, 1.7, 700), waterLayer('highpass', 5200, 0.6, 0.07, 0.4, 900)];
-  for (const l of L) l.g.connect(out); out.gain.setTargetAtTime(0.42, t, 0.25); waterSnd = { out, L }; }
+  const L = [waterLayer('bandpass', 1600, 0.9, 0.5, 1.3, 700), waterLayer('bandpass', 3400, 1.3, 0.25, 2.1, 1200), waterLayer('lowpass', 700, 0.7, 0.2, 0.3, 150)];
+  for (const l of L) l.g.connect(out); out.gain.setTargetAtTime(0.16, t, 0.6); waterSnd = { out, L }; }
 function waterStop() { if (!waterSnd) return; const w = waterSnd; waterSnd = null; const t = AC.currentTime; w.out.gain.setTargetAtTime(0.0001, t, 0.45); for (const l of w.L) { l.s0.stop(t + 2.5); l.l.stop(t + 2.5); } setTimeout(() => { try { w.out.disconnect(); } catch (e) {} }, 2700); }
 // tiếng suối nhỏ róc rách từ giếng – luôn có khi đang chơi
 let amb = null;
 function ambUpdate(on) { if (!AC || muted) { if (amb) { amb.out.gain.setTargetAtTime(0.0001, AC.currentTime, 0.2); } return; } if (!amb) { if (!on || !ok()) return; const out = AC.createGain(); out.gain.value = 0.0001; out.connect(sfxBus); const L = [waterLayer('bandpass', 1500, 1.6, 0.5, 2.3, 600), waterLayer('bandpass', 3200, 2, 0.2, 3.1, 900)]; for (const l of L) l.g.connect(out); amb = { out, L }; }
   amb.out.gain.setTargetAtTime(on ? 0.06 : 0.0001, AC.currentTime, 0.4); }
-function bubble(x, v) { if (!ok()) return; const t = AC.currentTime, f = rand(280, 750); osc('sine', f, t, rand(0.03, 0.08), (v || 1) * rand(0.06, 0.12), { slide: f * rand(1.8, 2.8), dest: panTo(x) }); }
+function bubble(x, v) { // một "giọt" róc rách: tiếng sine ngắn vút lên như bọt nước vỡ
+  if (!ok()) return; const t = AC.currentTime, f = rand(450, 1500), d = rand(0.018, 0.05); osc('sine', f, t, d, (v || 1) * rand(0.035, 0.08), { slide: f * rand(1.4, 2.2), slideT: d, dest: panTo(x) }); }
 
 /* ---------------- luồng chơi ---------------- */
 function loadLevel(i) {
-  LV = i; genLevel(i); layout(); flow = null; flowT = 0; valveA = 0; state = 'edit'; moves = 0; leaks = 0; puddles = []; parts = []; startTime = performance.now(); waterStop();
+  LV = i; genLevel(i); layout(); flow = null; flowT = 0; valveA = 0; gateL = 0; state = 'edit'; moves = 0; leaks = 0; puddles = []; parts = []; startTime = performance.now(); waterStop();
   banner = { text: `Màn ${i + 1}`, sub: targets.length > 1 ? `Dẫn nước tới cả ${targets.length} thửa ruộng` : 'Xoay máng đá dẫn nước từ giếng ra ruộng', t: 0 }; updHud();
 }
 function updHud() { setHud(`<div class="pill">🌾 Màn <b>${LV + 1}</b></div><div class="pill">🔄 Lượt xoay <b>${moves}</b></div><div class="pill">🎯 Tối ưu <b>${minMoves}</b></div>`); const b = $('btnGo'); if (b) { b.disabled = state !== 'edit'; b.style.opacity = state === 'edit' ? 1 : 0.5; } }
 function cellFromXY(x, y) { const cx = Math.floor((x - GX) / S), cy = Math.floor((y - GY) / S); return cellAt(cx, cy); }
 function tapAt(x, y, ccw) {
   if (state !== 'edit') return; const vx = GX - S * 0.38, vy = GY + (src + 0.5) * S;
-  if (Math.hypot(x - vx, y - vy) < S * 0.45 || Math.hypot(x - (GX - S * 1.15), y - vy) < S * 0.6) return openValve();
+  if ((Math.abs(x - (GX - S * 0.3)) < S * 0.32 && y > vy - S * 1.4 && y < vy + S * 0.7) || Math.hypot(x - (GX - S * 1.15), y - vy) < S * 0.6) return openValve();
   const cell = cellFromXY(x, y); if (!cell || cell.rock) return;
   if (cell.fixed) { sfx.locked(x); toast('🔩 Đoạn máng này đã bắt vít cố định – không xoay được', 2000); return; }
   cell.r += ccw ? -1 : 1; moves++; sfx.rotate(x); for (let i = 0; i < 5; i++) parts.push({ x: x + rand(-8, 8), y: y + rand(-8, 8), vx: rand(-40, 40), vy: rand(-60, -10), r: rand(1, 2.4), life: 0.5, col: '#b49a74' }); updHud();
@@ -576,13 +615,13 @@ function unlocked(i) { return i === 0 || prog.stars[i - 1] > 0 || prog.stars[i] 
 
 const GAME = {
   id: 'mn', title: '💧 MẠCH NƯỚC', hands: 1, tempo: 84, player: 'Thủy lợi nhí', boardTitle: 'Tổng điểm sao các màn', fmt: s => s + ' điểm',
-  camHint: '☝️ Ngón trỏ chỉ vào đoạn máng · 🤏 chụm ngón cái + ngón trỏ để xoay · chụm vào van đỏ để mở nước',
+  camHint: '☝️ Ngón trỏ chỉ vào đoạn máng · 🤏 chụm ngón cái + ngón trỏ để xoay · chụm vào cửa xả để xả nước',
   menu() {
     const [tot, n] = totalScore(); let cur = 0; while (cur < NLV - 1 && prog.stars[cur]) cur++;
     showCard(`<h1>💧 MẠCH NƯỚC</h1><p class="sub">Xoay máng đá dẫn nước từ giếng về ruộng lúa</p>
       <div class="lv">${Array.from({ length: NLV }, (_, i) => `<div class="${unlocked(i) ? '' : 'lock'} ${i === cur ? 'cur' : ''}" data-act="lv" data-i="${i}">${unlocked(i) ? i + 1 : '🔒'}<small>${'★'.repeat(prog.stars[i] || 0) || '&nbsp;'}</small></div>`).join('')}</div>
       <p class="sub">Tổng điểm: ${tot} · đã qua ${n}/${NLV} màn</p>${menuButtons()}
-      <ul class="how"><li><b>Bấm / chụm tay</b> vào một đoạn máng để xoay 90° (chuột phải: xoay ngược).</li><li>Nối liền máng từ <b>giếng</b> tới <b>ruộng</b> rồi bấm <b>van đỏ</b> (hoặc nút 🚰 Mở van).</li>
+      <ul class="how"><li><b>Bấm / chụm tay</b> vào một đoạn máng để xoay 90° (chuột phải: xoay ngược).</li><li>Nối liền máng từ <b>giếng</b> tới <b>ruộng</b> rồi bấm <b>cửa xả</b> (hoặc nút 🚰 Mở cửa xả).</li>
       <li>Nước chảy vào đoạn hở sẽ <b>rò ra ngoài</b> – phải bịt kín mọi lối. Đoạn có 4 đinh vít thì không xoay được.</li><li>Xoay càng ít lượt càng được nhiều ⭐.</li></ul>`);
     GAME.sel = cur;
   },
@@ -600,10 +639,12 @@ const GAME = {
     for (const c of cells) { const ta = c.r * Math.PI / 2; c.a += (ta - c.a) * Math.min(1, dt * 16); }
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; } parts = parts.filter(p => p.life > 0);
     if (ctlMode === 'camera') hover = cellFromXY(ptr.x, ptr.y);
-    ambUpdate(app === 'play');
-    if (state === 'valve') { valveT += dt; valveA += dt * 7 * Math.min(1, valveT * 4); if (valveT >= 0.8) state = 'flow'; }
-    if (state === 'flow') { flowT += dt; valveA += dt * 5 * Math.max(0, 1 - flowT); const T = flowT * SPEED;
-      bubbleT -= dt; if (bubbleT <= 0) { bubbleT = rand(0.04, 0.12); bubble(rand(GX, GX + cols * S)); if (Math.random() < 0.3) bubble(GX + cols * S + S, 0.7); }
+    ambUpdate(app === 'play'); if (app === 'play' && state === 'edit' && Math.random() < dt * 5) bubble(GX - S * 1.15, 0.45);
+    if (state === 'valve') { valveT += dt; valveA += dt * 9; gateL = Math.min(1, valveT / 0.8); if (valveT >= 0.8) state = 'flow'; }
+    if (state === 'edit' || state === 'drain') gateL = Math.max(0, gateL - dt * 1.5);
+    updCreatures(dt, t);
+    if (state === 'flow') { flowT += dt; const T = flowT * SPEED;
+      bubbleT -= dt; if (bubbleT <= 0) { bubbleT = rand(0.02, 0.07); bubble(rand(GX, GX + cols * S)); if (Math.random() < 0.35) bubble(GX + cols * S + S, 0.8); }
       for (const [i, lk] of flow.leaks.entries()) if (T >= lk.t && !flow.leakDone.has(i)) { flow.leakDone.add(i); puddles.push({ x: lk.x, y: lk.y, r: 0.05, a: 1, grow: 1 }); sfx.leak(lk.x); }
       for (const [i, h] of flow.hits.entries()) if (T >= h.t + 0.3 && !flow.hitDone.has(i)) { flow.hitDone.add(i); targets[h.ti].hit = 1; sfx.field(GX + cols * S); }
       const firstLeak = flow.leaks.length ? Math.min(...flow.leaks.map(l => l.t)) : Infinity;
