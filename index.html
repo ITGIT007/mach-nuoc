@@ -485,28 +485,29 @@ function chanPath(g, b, s, full) { // vẽ tâm máng; full: cả đoạn từ m
   if (ds.length === 2 && (ds[1] - ds[0]) % 2 === 1) { const [a, c] = ds; g.moveTo(E[a][0], E[a][1]); g.arcTo(0, 0, E[c][0], E[c][1], h); g.lineTo(E[c][0], E[c][1]); return 'elbow'; }
   for (const d of ds) { g.moveTo(0, 0); g.lineTo(E[d][0], E[d][1]); } return 'star';
 }
+// máng xây: thành đá ong/xi măng có mạch nối, mép trên sáng, lòng máng đất sét có sỏi
+function chanLayers(g, path, kind, R, len) {
+  const L = (w, st, dash, off) => { path(); g.strokeStyle = st; g.lineWidth = S * w; if (dash) { g.setLineDash(dash); g.lineDashOffset = off || 0; } g.stroke(); g.setLineDash([]); if (kind === 'star' && !dash) { g.fillStyle = st; g.beginPath(); g.arc(0, 0, S * w / 2, 0, TAU); g.fill(); } };
+  g.lineCap = 'butt'; g.lineJoin = 'round';
+  g.save(); g.translate(2.5, 3.5); g.globalAlpha = 0.4; L(0.62, '#1d1408'); g.restore();               // bóng đổ
+  L(0.6, '#6f6555'); L(0.56, '#c4b9a2'); L(0.52, '#e6ddc8');                                          // thành máng: cạnh ngoài → mặt trên sáng
+  L(0.56, 'rgba(95,82,62,0.55)', [S * 0.014, S * 0.17], S * 0.05);                                    // mạch vữa giữa các phiến
+  L(0.42, '#8c7f6a'); L(0.38, '#5f4a32');                                                             // vách trong đổ bóng
+  L(0.34, '#5b5043'); L(0.26, '#6b604f'); L(0.12, 'rgba(255,240,210,0.08)');                          // lòng máng đất sét
+}
 function buildCache(b) {
   const pad = 6, cv = mkCanvas(S + pad * 2, S + pad * 2), g = cv.getContext('2d'); g.translate(S / 2 + pad, S / 2 + pad);
-  if (!stonePat) stonePat = makeStonePat(); const pat = g.createPattern(stonePat, 'repeat');
-  const kind = chanPath(g, b, S); g.lineCap = 'butt'; g.lineJoin = 'round';
-  const P = (w, st, dash) => { chanPath(g, b, S); g.strokeStyle = st; g.lineWidth = S * w; if (dash) g.setLineDash(dash); g.stroke(); g.setLineDash([]); if (kind === 'star' && !dash) { g.fillStyle = st; g.beginPath(); g.arc(0, 0, S * w / 2, 0, TAU); g.fill(); } };
-  // bóng đổ mềm
-  g.save(); g.translate(3, 4); g.globalAlpha = 0.45; P(0.68, '#000'); g.restore();
-  // thành đá xây: lớp đá + mạch vữa + gờ sáng
-  P(0.66, '#5d564c'); P(0.64, pat); P(0.64, 'rgba(255,245,225,0.10)');
-  P(0.64, 'rgba(45,38,30,0.75)', [S * 0.012, S * 0.155]);       // mạch nối giữa các phiến đá
-  P(0.5, 'rgba(255,250,235,0.22)'); P(0.46, pat);                // gờ miệng máng sáng
-  // lòng máng sâu, ẩm, rêu
-  P(0.4, '#1f1a14'); P(0.36, '#2e3326'); P(0.3, '#3a4530'); P(0.2, '#44513a'); P(0.08, 'rgba(120,150,90,0.25)');
-  const R = mulberry(b * 31 + 5);
-  // rêu bám mép + sỏi lòng máng
-  for (let i = 0; i < 70; i++) { const x = (R() - 0.5) * S, y = (R() - 0.5) * S; chanPath(g, b, S); g.lineWidth = S * 0.62; const inRim = g.isPointInStroke(x + S / 2 + pad, y + S / 2 + pad); g.lineWidth = S * 0.42; const inBed = g.isPointInStroke(x + S / 2 + pad, y + S / 2 + pad) || (kind === 'star' && Math.hypot(x, y) < S * 0.2);
-    if (inRim && !inBed && R() < 0.5) { g.fillStyle = `rgba(${70 + R() * 40},${110 + R() * 40},${40 + R() * 20},${0.35 + R() * 0.3})`; g.beginPath(); g.ellipse(x, y, 1.5 + R() * 3, 1 + R() * 2, R() * 3, 0, TAU); g.fill(); }
-    else if (inBed && R() < 0.6) { g.lineWidth = S * 0.28; if (!g.isPointInStroke(x + S / 2 + pad, y + S / 2 + pad) && !(kind === 'star' && Math.hypot(x, y) < S * 0.13)) continue; const r = 1 + R() * 2.2; g.fillStyle = `rgba(${140 + R() * 60},${130 + R() * 50},${100 + R() * 40},0.5)`; g.beginPath(); g.ellipse(x, y, r, r * 0.75, R() * 3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, TAU); g.fill(); } }
-  // vài khóm cỏ mọc ở góc ô
-  for (let i = 0; i < 3; i++) { const cx = (R() < 0.5 ? -1 : 1) * S * (0.36 + R() * 0.08), cy = (R() < 0.5 ? -1 : 1) * S * (0.36 + R() * 0.08); for (let k = 0; k < 6; k++) { g.strokeStyle = R() < 0.5 ? '#3f6b22' : '#6c9a3a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + (R() - 0.5) * 6, cy - 4, cx + (R() - 0.5) * 9, cy - 6 - R() * 5); g.stroke(); } }
+  const kind = chanPath(g, b, S), R = mulberry(b * 31 + 5); chanLayers(g, () => chanPath(g, b, S), kind, R);
+  // sỏi trong lòng máng + rêu trên mép thành
+  for (let i = 0; i < 90; i++) { const x = (R() - 0.5) * S, y = (R() - 0.5) * S, px = x + S / 2 + pad, py = y + S / 2 + pad; chanPath(g, b, S);
+    g.lineWidth = S * 0.26; const inBed = g.isPointInStroke(px, py) || (kind === 'star' && Math.hypot(x, y) < S * 0.13); g.lineWidth = S * 0.56; const inRim = g.isPointInStroke(px, py) || (kind === 'star' && Math.hypot(x, y) < S * 0.28); g.lineWidth = S * 0.44; const inWall = g.isPointInStroke(px, py) || (kind === 'star' && Math.hypot(x, y) < S * 0.22);
+    if (inBed && R() < 0.7) { const r = 0.8 + R() * 2; g.fillStyle = `rgba(${150 + R() * 60},${130 + R() * 50},${100 + R() * 40},0.75)`; g.beginPath(); g.ellipse(x, y, r, r * 0.75, R() * 3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, TAU); g.fill(); }
+    else if (inRim && !inWall && R() < 0.22) { g.fillStyle = `rgba(${80 + R() * 40},${120 + R() * 40},${40 + R() * 20},${0.4 + R() * 0.3})`; g.beginPath(); g.ellipse(x, y, 1.5 + R() * 2.5, 1 + R() * 1.6, R() * 3, 0, TAU); g.fill(); } }
+  // vài khóm cỏ ở góc ô
+  for (let i = 0; i < 3; i++) { const cx = (R() < 0.5 ? -1 : 1) * S * (0.38 + R() * 0.06), cy = (R() < 0.5 ? -1 : 1) * S * (0.38 + R() * 0.06); for (let k = 0; k < 6; k++) { g.strokeStyle = R() < 0.5 ? '#3f6b22' : '#6c9a3a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + (R() - 0.5) * 6, cy - 4, cx + (R() - 0.5) * 9, cy - 6 - R() * 5); g.stroke(); } }
   return cv;
 }
+
 function buildRock() {
   const pad = 6, cv = mkCanvas(S + pad * 2, S + pad * 2), g = cv.getContext('2d'), c = S / 2 + pad, R = mulberry(3);
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(c + 4, c + 6, S * 0.42, S * 0.33, 0, 0, TAU); g.fill();
@@ -528,15 +529,14 @@ function buildGround() {
     if (R() < 0.35) { const r = 10 + R() * 18; for (let k = 0; k < 7; k++) { const a = R() * TAU, d = R() * r * 0.6, gr = g.createRadialGradient(x + Math.cos(a) * d - 3, y + Math.sin(a) * d - 4, 1, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.6); gr.addColorStop(0, '#7fb04a'); gr.addColorStop(1, '#2f5a1c'); g.fillStyle = gr; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.55, 0, TAU); g.fill(); } }
     else { const col = ['#fff', '#ffe066', '#f48fb1', '#ce93d8'][Math.floor(R() * 4)]; for (let k = 0; k < 5; k++) { g.fillStyle = col; g.beginPath(); g.arc(x + Math.cos(k * 1.256) * 2.5, y + Math.sin(k * 1.256) * 2.5, 2, 0, TAU); g.fill(); } g.fillStyle = '#f9a825'; g.beginPath(); g.arc(x, y, 1.4, 0, TAU); g.fill(); } }
   // kênh dẫn từ giếng vào, và ra ruộng
-  const seg = (x0, y0, x1) => { g.save(); g.translate(0, y0); const len = x1 - x0, pad = 6, cv = mkCanvas(len, S + pad * 2), h = cv.getContext('2d'); h.translate(0, S / 2 + pad); const pat = h.createPattern(stonePat, 'repeat');
-    h.lineCap = 'butt'; for (const [w, st, d] of [[0.68, 'rgba(0,0,0,0.4)'], [0.66, '#5d564c'], [0.64, pat], [0.64, 'rgba(45,38,30,0.75)', [S * 0.012, S * 0.155]], [0.5, 'rgba(255,250,235,0.22)'], [0.46, pat], [0.4, '#1f1a14'], [0.36, '#2e3326'], [0.3, '#3a4530'], [0.2, '#44513a']]) { h.strokeStyle = st; h.lineWidth = S * w; if (d) h.setLineDash(d); h.beginPath(); h.moveTo(0, 0); h.lineTo(len, 0); h.stroke(); h.setLineDash([]); }
-    g.drawImage(cv, x0, -S / 2 - pad); g.restore(); };
-  if (cells.length) seg(GX - S * 0.75, GY + (src + 0.5) * S, GX);
+  const seg = (x0, y0, x1) => { const len = x1 - x0, pad = 6, cv = mkCanvas(len, S + pad * 2), h = cv.getContext('2d'); h.translate(0, S / 2 + pad); const sv = g; chanLayers(h, () => { h.beginPath(); h.moveTo(0, 0); h.lineTo(len, 0); }, 'line', mulberry(9)); sv.drawImage(cv, x0, y0 - S / 2 - pad); };
+  if (cells.length) seg(wellX(), GY + (src + 0.5) * S, GX);
   for (const t of targets) seg(GX + cols * S, GY + (t.row + 0.5) * S, GX + cols * S + S * 0.3);
 }
-let PF = { ex: 4.75, l: 1.9, fw: 2.45 };
+let PF = { ex: 5.2, l: 2.35, fw: 2.45 };
+const wellX = () => GX - S * (PF.l - 0.66);
 function layout() {
-  const top = Math.max(64 * U, hudBottom(30 * U)), bot = 14 * U, avW = W - 16 * U, avH = H - top - bot; PF = W < H ? { ex: 3.2, l: 1.3, fw: 1.55 } : { ex: 4.75, l: 1.9, fw: 2.45 };
+  const top = Math.max(64 * U, hudBottom(30 * U)), bot = 14 * U, avW = W - 16 * U, avH = H - top - bot; PF = W < H ? { ex: 3.65, l: 1.9, fw: 1.55 } : { ex: 5.2, l: 2.35, fw: 2.45 };
   S = Math.floor(Math.min(avW / (cols + PF.ex), avH / (rows + 0.3), 120 * U * 1.2));
   GX = Math.round((W - (cols + PF.ex) * S) / 2 + PF.l * S); GY = Math.round(top + (avH - rows * S) / 2);
   caches = {}; stonePat = stonePat || makeStonePat(); for (const c of cells) if (!c.rock && !caches[c.base]) caches[c.base] = buildCache(c.base); caches.rock = buildRock(); buildGround();
@@ -544,7 +544,7 @@ function layout() {
 
 /* ---------------- vẽ ---------------- */
 function drawWell(c, t) {
-  const cx = GX - S * 1.15, cy = GY + (src + 0.5) * S, r = S * 0.55;
+  const cx = wellX(), cy = GY + (src + 0.5) * S, r = S * 0.55;
   c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(cx + 4, cy + 6, r * 1.12, r * 1.05, 0, 0, TAU); c.fill();
   c.fillStyle = c.createPattern(stonePat, 'repeat'); c.beginPath(); c.arc(cx, cy, r * 1.1, 0, TAU); c.fill();
   c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 2; c.stroke();
@@ -553,28 +553,36 @@ function drawWell(c, t) {
   for (let i = 0; i < 3; i++) { const p = (t * 0.45 + i / 3) % 1; c.globalAlpha = 1 - p; c.beginPath(); c.arc(cx + r * 0.1, cy - r * 0.05, p * r * 0.8, 0, TAU); c.stroke(); } c.globalAlpha = 1;
   c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.ellipse(cx - r * 0.3, cy - r * 0.35, r * 0.25, r * 0.08, -0.5, 0, TAU); c.fill(); c.restore();
 }
-function drawGate(c, t) { // cửa xả gỗ trong khung trụ đá, kéo lên bằng tời quay tay (nhìn chéo 3/4)
-  const gx = GX - S * 0.3, cy = GY + (src + 0.5) * S, hw = S * 0.36, lift = gateL, postH = S * 1.05, pw = S * 0.2;
+function drawGate(c, t) { // cống xả nhìn từ trên: 2 trụ bê tông hai bên bờ, tấm phai gỗ chắn ngang lòng máng, vô lăng quay để nâng phai
+  const gx = GX - S * 0.42, cy = GY + (src + 0.5) * S, cw = S * 0.56, lift = gateL, pw = S * 0.3, ph = S * 0.26, rise = S * 0.1;
   // bọt trắng khi nước xả qua khe cửa
-  if (lift > 0.05 && (state === 'flow' || state === 'valve' || state === 'won')) { c.save(); for (let i = 0; i < 9; i++) { const ph = (t * 2.2 + i / 9) % 1; c.globalAlpha = (1 - ph) * 0.8 * Math.min(1, lift * 2); c.fillStyle = '#f4fbff'; c.beginPath(); c.arc(gx + S * 0.06 + ph * S * 0.35, cy + Math.sin(i * 2.3 + t * 5) * S * 0.12, S * (0.03 + 0.03 * (1 - ph)), 0, TAU); c.fill(); } c.restore(); }
-  // hai trụ đá + xà ngang
-  for (const sd of [-1, 1]) { const px = gx - pw / 2, py = cy + sd * (hw + pw * 0.2) - pw / 2; c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(px + 4, py - postH + 6, pw, postH + pw * 0.5);
-    const g = c.createLinearGradient(px, 0, px + pw, 0); g.addColorStop(0, '#9c968c'); g.addColorStop(0.5, '#d5d0c6'); g.addColorStop(1, '#6f6a62'); c.fillStyle = g; c.fillRect(px, py - postH, pw, postH + pw * 0.6); c.strokeStyle = 'rgba(40,36,30,0.5)'; c.lineWidth = 1; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(px, py - postH + k * postH / 4); c.lineTo(px + pw, py - postH + k * postH / 4); c.stroke(); } c.strokeRect(px, py - postH, pw, postH + pw * 0.6); }
-  const topY = cy - hw - pw * 0.2 - postH, by = topY - pw * 0.3; const bg = c.createLinearGradient(0, by, 0, by + pw * 0.8); bg.addColorStop(0, '#8a5a32'); bg.addColorStop(1, '#4e3018'); c.fillStyle = bg; 
-  c.fillStyle = bg; roundRect(c, gx - pw * 0.7, topY - pw * 0.55, pw * 1.4, (hw + pw * 0.2) * 2 + pw * 0.9 - 0, 4); c.fill();
-  // tấm cửa gỗ (dâng lên khi mở)
-  const off = lift * S * 0.62, gy0 = cy - hw - off, gh = hw * 2, pwd = S * 0.24; c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(gx - pwd / 2 + 4, cy - hw + 5, pwd, gh - off * 0.3);
-  const pg = c.createLinearGradient(gx - pwd / 2, 0, gx + pwd / 2, 0); pg.addColorStop(0, '#6d4524'); pg.addColorStop(0.45, '#c08a55'); pg.addColorStop(1, '#5a381c'); c.fillStyle = pg; c.fillRect(gx - pwd / 2, gy0, pwd, gh);
-  c.strokeStyle = 'rgba(40,20,5,0.6)'; c.lineWidth = 1; for (let k = 1; k < 5; k++) { c.beginPath(); c.moveTo(gx - pwd / 2, gy0 + gh * k / 5); c.lineTo(gx + pwd / 2, gy0 + gh * k / 5); c.stroke(); } c.fillStyle = '#37474f'; for (const yy of [gy0 + gh * 0.12, gy0 + gh * 0.88]) { c.fillRect(gx - pwd / 2 - 1, yy - 3, pwd + 2, 6); c.fillStyle = '#90a4ae'; c.fillRect(gx - pwd / 2 - 1, yy - 3, pwd + 2, 1.5); c.fillStyle = '#37474f'; }
-  if (lift > 0.05) { c.fillStyle = 'rgba(30,20,10,0.35)'; c.fillRect(gx - pwd / 2, cy + hw - off, pwd, Math.min(off, S * 0.08)); }
-  // ty ren + tời quay tay
-  c.strokeStyle = '#555'; c.lineWidth = 3; c.beginPath(); c.moveTo(gx, gy0); c.lineTo(gx, topY - pw * 0.9); c.stroke();
-  const wx = gx, wy = topY - pw * 0.95, wr = S * 0.22; c.save(); c.translate(wx, wy); c.rotate(valveA); c.strokeStyle = '#263238'; c.lineWidth = S * 0.04; c.beginPath(); c.arc(0, 0, wr, 0, TAU); c.stroke(); c.strokeStyle = '#90a4ae'; c.lineWidth = S * 0.025; c.beginPath(); c.arc(0, 0, wr, 0, TAU); c.stroke(); for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(k * TAU / 4) * wr, Math.sin(k * TAU / 4) * wr); c.stroke(); }
-  c.fillStyle = '#c62828'; c.beginPath(); c.arc(wr, 0, S * 0.04, 0, TAU); c.fill(); c.restore();
-  // biển "CỬA XẢ" + gợi ý bấm
-  c.font = `900 ${Math.max(9, S * 0.13)}px "Segoe UI", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; const lw = c.measureText('CỬA XẢ').width + 10; c.fillStyle = '#f5e6c8'; roundRect(c, gx - lw / 2, cy + hw + pw * 0.9, lw, S * 0.2, 4); c.fill(); c.strokeStyle = '#6d4524'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#5d3a1a'; c.fillText('CỬA XẢ', gx, cy + hw + pw * 0.9 + S * 0.1);
-  if (state === 'edit') { const pulse = 0.5 + Math.sin(t * 4) * 0.5; c.strokeStyle = `rgba(255,235,59,${0.35 + pulse * 0.5})`; c.lineWidth = 3; roundRect(c, gx - S * 0.3, topY - S * 0.45, S * 0.6, cy + hw - topY + S * 0.6, 10); c.stroke(); }
+  if (lift > 0.05 && (state === 'flow' || state === 'valve' || state === 'won')) { c.save(); for (let i = 0; i < 10; i++) { const ph2 = (t * 2.2 + i / 10) % 1; c.globalAlpha = (1 - ph2) * 0.85 * Math.min(1, lift * 2); c.fillStyle = '#f4fbff'; c.beginPath(); c.arc(gx + S * 0.1 + ph2 * S * 0.3, cy + Math.sin(i * 2.3 + t * 5) * S * 0.1, S * (0.025 + 0.03 * (1 - ph2)), 0, TAU); c.fill(); } c.restore(); }
+  // ray dẫn (khe sắt) trên hai thành máng
+  c.fillStyle = '#37474f'; for (const sd of [-1, 1]) c.fillRect(gx - S * 0.05, cy + sd * cw / 2 - S * 0.035, S * 0.1, S * 0.07);
+  // tấm phai gỗ: đóng thì nằm chắn ngang lòng máng; mở thì được kéo lên (dịch lên, bóng đổ xa hơn)
+  const up = lift * cw * 0.95, bw = S * 0.15, bh = cw * 0.72, bx = gx - bw / 2, by = cy - bh / 2 - up;
+  c.fillStyle = `rgba(0,0,0,${0.28 + lift * 0.12})`; roundRect(c, bx + 3 + lift * 5, by + 4 + lift * 9, bw, bh, 3); c.fill();
+  const pg = c.createLinearGradient(bx, 0, bx + bw, 0); pg.addColorStop(0, '#7a4e28'); pg.addColorStop(0.5, '#c89660'); pg.addColorStop(1, '#6a421f'); c.fillStyle = pg; roundRect(c, bx, by, bw, bh, 3); c.fill();
+  c.strokeStyle = 'rgba(50,28,10,0.55)'; c.lineWidth = 1; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(bx, by + bh * k / 4); c.lineTo(bx + bw, by + bh * k / 4); c.stroke(); }
+  c.fillStyle = '#455a64'; for (const f of [0.1, 0.9]) c.fillRect(bx - 1, by + bh * f - 2, bw + 2, 4);
+  // hai trụ bê tông (khối hộp nhìn chéo)
+  for (const sd of [-1, 1]) { const px = gx - pw / 2, py = cy + sd * (cw / 2 + ph * 0.42) - ph / 2;
+    c.fillStyle = 'rgba(0,0,0,0.35)'; roundRect(c, px + 4, py + 5, pw, ph, 5); c.fill();
+    const sgd = c.createLinearGradient(0, py - rise, 0, py + ph); sgd.addColorStop(0, '#8e8a82'); sgd.addColorStop(1, '#5f5b55'); c.fillStyle = sgd; roundRect(c, px, py - rise + ph * 0.2, pw, ph + rise * 0.8, 5); c.fill();   // mặt đứng
+    const tg = c.createLinearGradient(px, py - rise, px + pw, py - rise + ph); tg.addColorStop(0, '#e6e1d6'); tg.addColorStop(1, '#a9a399'); c.fillStyle = tg; roundRect(c, px, py - rise, pw, ph, 5); c.fill();   // mặt trên
+    c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1; roundRect(c, px + 1.5, py - rise + 1.5, pw - 3, ph - 3, 4); c.stroke(); }
+  // xà gỗ nối 2 trụ + vô lăng nâng phai ở giữa
+  const ty = cy - cw / 2 - ph * 0.42 - rise, byy = cy + cw / 2 + ph * 0.42 - rise; c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(gx - S * 0.05 + 4, ty + 6, S * 0.1, byy - ty);
+  const bg = c.createLinearGradient(gx - S * 0.06, 0, gx + S * 0.06, 0); bg.addColorStop(0, '#5d3a1a'); bg.addColorStop(0.5, '#9a6a3a'); bg.addColorStop(1, '#4e3018'); c.fillStyle = bg; c.fillRect(gx - S * 0.06, ty, S * 0.12, byy - ty);
+  const wx = gx, wy = cy - rise * 1.2, wr = S * 0.23; c.save(); c.translate(wx, wy); c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.arc(4, 5, wr * 1.05, 0, TAU); c.fill(); c.rotate(valveA);
+  c.strokeStyle = '#b71c1c'; c.lineWidth = S * 0.055; c.beginPath(); c.arc(0, 0, wr, 0, TAU); c.stroke(); c.strokeStyle = '#ef5350'; c.lineWidth = S * 0.02; c.beginPath(); c.arc(0, -1, wr, Math.PI * 1.05, Math.PI * 1.7); c.stroke();
+  c.strokeStyle = '#8e1b1b'; c.lineWidth = S * 0.03; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(k * TAU / 3) * wr, Math.sin(k * TAU / 3) * wr); c.stroke(); }
+  c.fillStyle = '#ffca28'; c.beginPath(); c.arc(wr, 0, S * 0.04, 0, TAU); c.fill(); c.restore(); c.fillStyle = '#cfd8dc'; c.beginPath(); c.arc(wx, wy, S * 0.045, 0, TAU); c.fill();
+  // biển tên
+  c.font = `900 ${Math.max(10, S * 0.13)}px "Segoe UI", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; const lw = c.measureText('CỬA XẢ').width + 12, ly = cy + cw / 2 + ph * 0.95 + S * 0.08; c.fillStyle = '#1e5e8c'; roundRect(c, gx - lw / 2, ly, lw, S * 0.22, 5); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; roundRect(c, gx - lw / 2 + 2, ly + 2, lw - 4, S * 0.22 - 4, 4); c.stroke(); c.fillStyle = '#fff'; c.fillText('CỬA XẢ', gx, ly + S * 0.11 + 1);
+  if (state === 'edit') { const pulse = 0.5 + Math.sin(t * 4) * 0.5; c.strokeStyle = `rgba(255,235,59,${0.35 + pulse * 0.55})`; c.lineWidth = 3; c.beginPath(); c.arc(wx, wy, wr + S * 0.08 + pulse * S * 0.03, 0, TAU); c.stroke(); }
 }
+
 function fieldRect(tg) { // ruộng to: lấn sang nửa khoảng trống với ruộng bên cạnh (tối đa ±0.9 hàng)
   const rs = targets.map(q => q.row).sort((a, b) => a - b), k = rs.indexOf(tg.row), r = tg.row;
   const top = Math.max(k > 0 ? (rs[k - 1] + 1 + r) / 2 : -0.3, r - 0.9), bot = Math.min(k < rs.length - 1 ? (r + 1 + rs[k + 1]) / 2 : rows + 0.3, r + 1.9);
@@ -630,11 +638,12 @@ function drawCreatures(c, tg, x, y, w, h, g, t) {
     for (const sd of [-1, 1]) { c.fillStyle = '#8a4422'; c.beginPath(); c.ellipse(sd * r * 0.55, -r * 0.85 + (k.pause > 0 ? Math.sin(t * 6 + sd) * r * 0.1 : 0), r * 0.32, r * 0.24, sd * 0.4, 0, TAU); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(sd * r * 0.22, -r * 0.62, r * 0.1, 0, TAU); c.fill(); }
     c.restore(); }
 }
+function drawStill(c, t) { const iy = GY + (src + 0.5) * S, x0 = wellX() + S * 0.5, x1 = GX - S * 0.42 - S * 0.08, ww = S * 0.26; c.lineCap = 'butt'; c.strokeStyle = '#2a6f9e'; c.lineWidth = ww; c.beginPath(); c.moveTo(x0, iy); c.lineTo(x1, iy); c.stroke(); c.strokeStyle = '#3f8fc4'; c.lineWidth = ww * 0.72; c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const xx = x0 + ((t * 8 + i * 17) % (x1 - x0)); c.beginPath(); c.moveTo(xx, iy - ww * 0.2); c.lineTo(xx + 5, iy - ww * 0.2); c.stroke(); } }
 function drawWater(c, t) {
   if (!flow) return; const T = flowT * SPEED, ww = S * 0.26, h = S / 2, E = [[0, -h], [h, 0], [0, h], [-h, 0]];
   const wcol = '#3f8fc4';
   // dòng vào từ giếng
-  const iy = GY + (src + 0.5) * S, fin = clamp(T * 2, 0, 1); c.lineCap = 'round'; c.strokeStyle = wcol; c.lineWidth = ww; c.beginPath(); c.moveTo(GX - S * 0.75, iy); c.lineTo(GX - S * 0.75 + S * 0.75 * fin, iy); c.stroke();
+  const iy = GY + (src + 0.5) * S, fin = clamp(T * 2, 0, 1); c.lineCap = 'round'; c.strokeStyle = wcol; c.lineWidth = ww; c.beginPath(); c.moveTo(GX - S * 0.42, iy); c.lineTo(GX - S * 0.42 + S * 0.42 * fin, iy); c.stroke();
   for (const [cell, info] of flow.cells) { const f = clamp(T - info.d, 0, 1); if (f <= 0) continue; const b = bitsOf(cell), cx = GX + (cell.x + 0.5) * S, cy = GY + (cell.y + 0.5) * S, ds = [0, 1, 2, 3].filter(d => b & (1 << d));
     c.save(); c.translate(cx, cy); c.lineCap = 'round'; c.lineJoin = 'round';
     const paint = (pathFn, len, frac, shimmer) => { if (frac <= 0) return; c.setLineDash([len * frac, len * 3]); c.lineDashOffset = 0; c.strokeStyle = '#2a6f9e'; c.lineWidth = ww; pathFn(); c.stroke();
@@ -660,7 +669,7 @@ function drawGame(c, t) {
     if (cell.rock) { c.drawImage(caches.rock, cx - S / 2 - pad, cy - S / 2 - pad); continue; }
     c.save(); c.translate(cx, cy); c.rotate(cell.a); c.drawImage(caches[cell.base], -S / 2 - pad, -S / 2 - pad); c.restore();
     if (cell.fixed) { c.fillStyle = '#4e4e4e'; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.arc(cx + sx * S * 0.38, cy + sy * S * 0.38, S * 0.045, 0, TAU); c.fill(); c.fillStyle = '#bdbdbd'; c.beginPath(); c.arc(cx + sx * S * 0.38 - 1, cy + sy * S * 0.38 - 1, S * 0.02, 0, TAU); c.fill(); c.fillStyle = '#4e4e4e'; } } }
-  drawWater(c, t); drawPuddles(c, t); drawGate(c, t);
+  drawStill(c, t); drawWater(c, t); drawPuddles(c, t); drawGate(c, t);
   if (hover && state === 'edit' && !hover.rock) { const x = GX + hover.x * S, y = GY + hover.y * S; c.strokeStyle = hover.fixed ? 'rgba(255,82,82,0.8)' : 'rgba(255,255,255,0.85)'; c.lineWidth = 3; roundRect(c, x + 3, y + 3, S - 6, S - 6, 8); c.stroke(); }
   for (const p of parts) { c.globalAlpha = clamp(p.life * 2, 0, 1); c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); } c.globalAlpha = 1;
   if (banner) { const a = clamp(banner.t < 0.25 ? banner.t / 0.25 : 2 - banner.t, 0, 1); c.globalAlpha = a; c.font = `900 ${40 * U}px "Segoe UI", sans-serif`; c.textAlign = 'center'; c.lineWidth = 6 * U; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.strokeText(banner.text, W / 2, H * 0.16 + 40 * U); c.fillStyle = '#fff'; c.fillText(banner.text, W / 2, H * 0.16 + 40 * U); if (banner.sub) { c.font = `700 ${16 * U}px "Segoe UI", sans-serif`; c.lineWidth = 4 * U; c.strokeText(banner.sub, W / 2, H * 0.16 + 66 * U); c.fillStyle = '#e3f2fd'; c.fillText(banner.sub, W / 2, H * 0.16 + 66 * U); } c.globalAlpha = 1; }
@@ -671,7 +680,7 @@ let waterSnd = null, bubbleT = 0;
 const sfx = {
   rotate(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.14, 0.3, { type: 'bandpass', f0: 1400, f1: 500, q: 1.5, dest: p }); modal(t + 0.1, rand(170, 210), 0.3, MAT.stone, 0.14, p, { nzf: 900 }); nz(t + 0.1, 0.05, 0.15, { type: 'lowpass', f0: 400, dest: p }); },
   locked(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); modal(t, 520, 0.18, MAT.metal, 0.25, p); modal(t + 0.08, 520, 0.12, MAT.metal, 0.2, p); },
-  valve() { if (!ok()) return; const t = AC.currentTime, p = panTo(GX - S * 0.3); // tời kéo cửa lách cách rồi nước xả ào ạt
+  valve() { if (!ok()) return; const t = AC.currentTime, p = panTo(GX - S * 0.42); // tời kéo cửa lách cách rồi nước xả ào ạt
     modal(t, 240, 0.3, MAT.metal, 0.3, p, { nzk: 1, nzf: 1500 });
     for (let i = 0; i < 12; i++) { const tt = t + 0.04 + i * 0.062; modal(tt, rand(1300, 1700), 0.07, MAT.metal, 0.035, p); nz(tt, 0.012, 0.1, { type: 'highpass', f0: 3000, dest: p }); } // bánh cóc
     nz(t + 0.05, 0.75, 0.12, { type: 'bandpass', f0: 500, f1: 900, q: 2, dest: p }); modal(t + 0.1, 150, 0.12, MAT.wood, 0.5, p); // gỗ cọ vào rãnh đá
@@ -705,7 +714,7 @@ function updHud() { setHud(`<div class="pill">🌾 Màn <b>${LV + 1}</b></div><d
 function cellFromXY(x, y) { const cx = Math.floor((x - GX) / S), cy = Math.floor((y - GY) / S); return cellAt(cx, cy); }
 function tapAt(x, y, ccw) {
   if (state !== 'edit') return; const vx = GX - S * 0.38, vy = GY + (src + 0.5) * S;
-  if ((Math.abs(x - (GX - S * 0.3)) < S * 0.32 && y > vy - S * 1.4 && y < vy + S * 0.7) || Math.hypot(x - (GX - S * 1.15), y - vy) < S * 0.6) return openValve();
+  if ((Math.abs(x - (GX - S * 0.42)) < S * 0.32 && Math.abs(y - vy) < S * 0.75) || Math.hypot(x - wellX(), y - vy) < S * 0.6) return openValve();
   const cell = cellFromXY(x, y); if (!cell || cell.rock) return;
   if (cell.fixed) { sfx.locked(x); toast('🔩 Đoạn máng này đã bắt vít cố định – không xoay được', 2000); return; }
   cell.r += ccw ? -1 : 1; moves++; sfx.rotate(x); for (let i = 0; i < 5; i++) parts.push({ x: x + rand(-8, 8), y: y + rand(-8, 8), vx: rand(-40, 40), vy: rand(-60, -10), r: rand(1, 2.4), life: 0.5, col: '#b49a74' }); updHud();
@@ -760,7 +769,7 @@ const GAME = {
     for (const c of cells) { const ta = c.r * Math.PI / 2; c.a += (ta - c.a) * Math.min(1, dt * 16); }
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; } parts = parts.filter(p => p.life > 0);
     if (ctlMode === 'camera') hover = cellFromXY(ptr.x, ptr.y);
-    ambUpdate(app === 'play'); if (app === 'play' && state === 'edit' && Math.random() < dt * 5) bubble(GX - S * 1.15, 0.45);
+    ambUpdate(app === 'play'); if (app === 'play' && state === 'edit' && Math.random() < dt * 5) bubble(wellX(), 0.45);
     if (state === 'valve') { valveT += dt; valveA += dt * 9; gateL = Math.min(1, valveT / 0.8); if (valveT >= 0.8) state = 'flow'; }
     if (state === 'edit' || state === 'drain') gateL = Math.max(0, gateL - dt * 1.5);
     updCreatures(dt, t);
