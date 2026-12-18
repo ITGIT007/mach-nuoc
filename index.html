@@ -227,6 +227,8 @@ function hideCard() { screenEl.classList.add('hidden'); }
 function showLoading(a, b) { showCard(`<h2>⏳ ${a}</h2>${b ? `<p class="sub">${b}</p>` : ''}`); }
 let toastT = null; function toast(html, ms) { const el = $('toast'); el.innerHTML = html; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms || 3000); }
 function setHud(html) { $('hudL').innerHTML = html; }
+function hudBottom(d) { const e = $('hud'), r = e && e.getBoundingClientRect(); return r && r.height ? r.bottom + (d == null ? 6 : d) : 60 * U; }
+let hudH0 = 0; if (window.ResizeObserver) new ResizeObserver(() => { const h = $('hud').getBoundingClientRect().height; if (Math.abs(h - hudH0) > 2) { hudH0 = h; if (app === 'play' && GAME.resize) GAME.resize(); } }).observe($('hud'));
 let opts = { music: true }, prof = { name: '' }, board = { list: [] };
 function boardTable(list, me) { return list.length ? `<table class="lb">${list.map((e, i) => `<tr class="${e === me ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${escH(e.n)}${e.x ? ` <small style="opacity:.7">${escH(e.x)}</small>` : ''}</td><td>${GAME.fmt ? GAME.fmt(e.s) : e.s}</td></tr>`).join('')}</table>` : '<p class="sub">Chưa có ai</p>'; }
 // ghi điểm vào bảng; trả về html phần xếp hạng (ô nhập tên)
@@ -414,10 +416,11 @@ function buildGround() {
   if (cells.length) seg(GX - S * 0.75, GY + (src + 0.5) * S, GX);
   for (const t of targets) seg(GX + cols * S, GY + (t.row + 0.5) * S, GX + cols * S + S * 0.3);
 }
+let PF = { ex: 4.75, l: 1.9, fw: 2.45 };
 function layout() {
-  const top = 64 * U, bot = 14 * U, avW = W - 16 * U, avH = H - top - bot;
-  S = Math.floor(Math.min(avW / (cols + 4.75), avH / (rows + 0.3), 120 * U * 1.2));
-  GX = Math.round((W - (cols + 4.75) * S) / 2 + 1.9 * S); GY = Math.round(top + (avH - rows * S) / 2);
+  const top = Math.max(64 * U, hudBottom(30 * U)), bot = 14 * U, avW = W - 16 * U, avH = H - top - bot; PF = W < H ? { ex: 3.2, l: 1.3, fw: 1.55 } : { ex: 4.75, l: 1.9, fw: 2.45 };
+  S = Math.floor(Math.min(avW / (cols + PF.ex), avH / (rows + 0.3), 120 * U * 1.2));
+  GX = Math.round((W - (cols + PF.ex) * S) / 2 + PF.l * S); GY = Math.round(top + (avH - rows * S) / 2);
   caches = {}; stonePat = stonePat || makeStonePat(); for (const c of cells) if (!c.rock && !caches[c.base]) caches[c.base] = buildCache(c.base); caches.rock = buildRock(); buildGround();
 }
 
@@ -457,7 +460,7 @@ function drawGate(c, t) { // cửa xả gỗ trong khung trụ đá, kéo lên b
 function fieldRect(tg) { // ruộng to: lấn sang nửa khoảng trống với ruộng bên cạnh (tối đa ±0.9 hàng)
   const rs = targets.map(q => q.row).sort((a, b) => a - b), k = rs.indexOf(tg.row), r = tg.row;
   const top = Math.max(k > 0 ? (rs[k - 1] + 1 + r) / 2 : -0.3, r - 0.9), bot = Math.min(k < rs.length - 1 ? (r + 1 + rs[k + 1]) / 2 : rows + 0.3, r + 1.9);
-  return { x: GX + cols * S + S * 0.3, y: GY + top * S + S * 0.08, w: S * 2.45, h: (bot - top) * S - S * 0.16 };
+  return { x: GX + cols * S + S * 0.3, y: GY + top * S + S * 0.08, w: S * PF.fw, h: (bot - top) * S - S * 0.16 };
 }
 function drawField(c, tg, t) {
   const { x, y, w, h } = fieldRect(tg), g = tg.g, wet = clamp(g * 1.4, 0, 1);
