@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="bb085e918ddb">
+<meta name="build" content="eefc1de24d67">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#8cc152">
 <title>Mạch Nước – Dẫn Nước Về Ruộng</title>
@@ -955,7 +955,10 @@ function showWin() { if (window.FX) FX.celebrate('bubbles', 4);
 }
 function unlocked(i) { return kitUnlocked(prog.stars, i); }
 
+// gợi ý: đi theo dòng nước từ giếng, chỉ đoạn máng đầu tiên còn quay sai hướng
+function hintCell() { const q = [cellAt(0, src)], seen = new Set(q); while (q.length) { const c = q.shift(); if (needRot(c)) return c; DIRS.forEach(([dx, dy], d) => { if (!(c.base >> d & 1)) return; const n = cellAt(c.x + dx, c.y + dy); if (n && n.sol && !seen.has(n)) { seen.add(n); q.push(n); } }); } return null; }
 const GAME = {
+  hint() { if (state !== 'edit') return 'Xem nước chảy tới đâu nhé!'; const c = hintCell(); if (!c) return [{ from: () => [GX - S * 0.42, GY + (src + 0.5) * S], kind: 'tap', text: '💡 Máng nối kín rồi! Chạm cửa xả để mở nước' }]; const n = needRot(c); return [{ from: () => [GX + (c.x + 0.5) * S, GY + (c.y + 0.5) * S], kind: 'tap', text: `💡 Đoạn máng này đang sai hướng: chạm ${n} lần để xoay` }]; },
   id: 'mn', tutorial: () => [{ from: () => [GX + S * 1.5, GY + S * 1.5], kind: 'tap', text: '💧 Chạm vào đoạn máng đá để xoay, nối đường nước từ giếng ra ruộng' }, { from: () => [GX - S * 1.15, GY + (src + 0.5) * S], kind: 'tap', text: '🚰 Nối xong thì chạm cửa xả để mở nước' }], title: '💧 MẠCH NƯỚC', hands: 1, tempo: 84, amb: 'river', player: 'Thủy lợi nhí', boardTitle: 'Tổng điểm sao các màn', fmt: s => s + ' điểm',
   camHint: '☝️ Ngón trỏ chỉ vào đoạn máng · 🤏 chụm ngón cái + ngón trỏ để xoay · chụm vào cửa xả để xả nước',
   menu() {
