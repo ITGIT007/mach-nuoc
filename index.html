@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="d3c633957412">
+<meta name="build" content="e818c4f698e7">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#8cc152">
 <title>Mạch Nước – 70 Màn Dẫn Nước Qua Bốn Vùng</title>
@@ -165,6 +165,32 @@
   window.apfShowUpdate = showUpd;
   addEventListener('load', () => setTimeout(check, 2500));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+
+  /* ---- Thanh nút trong game: luôn gọn trên một dòng ----
+     Chật thì ẩn chữ trước (chỉ giữ hình và số), rồi mới thu nhỏ. Mỗi ô có title để rê chuột vẫn đọc được. */
+  function hudFit() {
+    const hud = document.getElementById('hud'); if (!hud || hud.classList.contains('hf')) return; hud.classList.add('hf');
+    const st = document.createElement('style'); st.textContent = `
+  #hud.hf { flex-wrap: nowrap !important; align-items: center !important; gap: 6px !important; }
+  #hud.hf > div { flex-wrap: nowrap !important; width: auto !important; order: 0 !important; min-width: 0; flex: 0 1 auto; }
+  #hud.hf > div:last-child { flex: 0 0 auto; margin-left: auto; }
+  @media (max-width: 640px) { #hud.hf #btnMusic, #hud.hf #btnMute, #hud.hf #btnFull, #hud.hf #btnFs { display: none !important; } }
+  #hud.hf .pill { flex: 0 0 auto; } #hud.hf .hbtn { flex: 0 0 auto; white-space: nowrap; }
+  #hud.hf[data-l="1"] .pill:not(:first-child) .hw, #hud.hf[data-l="2"] .hw, #hud.hf[data-l="3"] .hw, #hud.hf[data-l="4"] .hw { display: none; }
+  #hud.hf[data-l="3"], #hud.hf[data-l="4"] { gap: 4px !important; padding-left: 6px; padding-right: 6px; } #hud.hf[data-l="3"] > div, #hud.hf[data-l="4"] > div { gap: 3px !important; }
+  #hud.hf[data-l="3"] .pill, #hud.hf[data-l="4"] .pill { font-size: 13px !important; padding: 1px 6px !important; } #hud.hf[data-l="3"] .hbtn, #hud.hf[data-l="4"] .hbtn { min-width: 32px !important; padding: 0 5px !important; }
+  #hud.hf[data-l="4"] .pill { font-size: 12px !important; padding: 1px 5px !important; flex: 0 1 auto; min-width: 26px; overflow: hidden; text-overflow: ellipsis; }`;
+    document.head.appendChild(st);
+    const EMO = /\p{Extended_Pictographic}|[↶↺▶★◀]/u, LET = /[\p{L}][\p{L}\s.,:-]*/gu; let lv = 0, key = '';
+    const wrap = el => { if (!EMO.test(el.textContent) && !el.querySelector('svg,img,canvas')) return; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), T = []; let n; while ((n = w.nextNode())) if (!n.parentElement.closest('.hw, b, svg') && /\p{L}/u.test(n.data)) T.push(n);
+      if (!T.length) return; if (!el.title) el.title = el.textContent.trim();
+      for (const t of T) { const f = document.createDocumentFragment(); let i = 0; for (const m of t.data.matchAll(LET)) { if (m.index > i) f.append(t.data.slice(i, m.index)); const s = document.createElement('span'); s.className = 'hw'; s.textContent = m[0]; f.append(s); i = m.index + m[0].length; } if (i < t.data.length) f.append(t.data.slice(i)); t.replaceWith(f); } };
+    const over = () => { if (hud.scrollWidth > hud.clientWidth + 1) return true; const k = [...hud.children].filter(d => d.offsetWidth); for (let i = 0; i < k.length; i++) { if (k[i].scrollWidth > k[i].clientWidth + 1) return true; if (i && k[i].getBoundingClientRect().left < k[i - 1].getBoundingClientRect().right + 2) return true; } return false; };
+    const fit = () => { if (hud.clientWidth) { hud.querySelectorAll('.pill, .hbtn').forEach(wrap); const k = innerWidth + '|' + [...hud.querySelectorAll('.pill, .hbtn')].filter(p => p.offsetWidth).length; if (k !== key) { key = k; lv = 0; } hud.dataset.l = lv; while (lv < 4 && over()) hud.dataset.l = ++lv; } mo.takeRecords(); };
+    const mo = new MutationObserver(fit); mo.observe(hud, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    const again = () => { key = ''; fit(); }; addEventListener('resize', again); if (document.fonts && document.fonts.ready) document.fonts.ready.then(again); fit();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hudFit); else hudFit();
 
   /* ---- Rung nhẹ (điện thoại Android) ---- */
   window.apfVibe = p => { try { if (localStorage.getItem('apf_vibe') !== '0' && navigator.vibrate) navigator.vibrate(p); } catch (e) { } };
@@ -407,7 +433,7 @@ const keys = {}; window.addEventListener('keydown', e => { keys[e.key] = 1; if (
 /* ---------- màn hình, bảng xếp hạng ---------- */
 const screenEl = $('screen'), card = $('card');
 let autoT = null; function stopAuto(keep) { clearInterval(autoT); autoT = null; const nx = card.querySelector('[data-act=next] .autoN'); if (nx && !keep) nx.textContent = ''; }
-function armAuto() { const nx = card.querySelector('[data-act=next]'); if (!nx || opts.autoNext === false) return; const sp = document.createElement('small'); sp.className = 'autoN'; sp.style.cssText = 'opacity:.8;margin-left:6px;font-weight:600'; nx.appendChild(sp); let n = GAME.autoNextSec || 6;
+function armAuto() { const nx = card.querySelector('[data-act=next]'); if (!nx || opts.autoNext === false) return; const sp = document.createElement('small'); sp.className = 'autoN'; sp.style.cssText = 'opacity:.8;margin-left:6px;font-weight:600'; nx.appendChild(sp); let n = 3;
   const tick = () => { sp.textContent = `(tự qua sau ${n}s)`; if (n-- <= 0) { stopAuto(); if (!screenEl.classList.contains('hidden') && card.contains(nx)) nx.click(); } }; tick(); autoT = setInterval(tick, 1000);
   const cancel = e => { if (nx.contains(e.target)) return; stopAuto(); }; card.addEventListener('pointerdown', cancel, { once: true }); card.addEventListener('input', cancel, { once: true }); card.addEventListener('keydown', cancel, { once: true }); }
 function tidyCard() {
@@ -422,7 +448,7 @@ let toastT = null; function toast(html, ms) { const el = $('toast'); if (window.
 const toastNear = (x, y, pad) => { const el = $('toast'); if (!el.classList.contains('show')) return false; const r = el.getBoundingClientRect(); return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad; };
 setInterval(() => { const el = $('toast'); if (el.classList.contains('show')) el.classList.toggle('dim', toastNear(ptr.x, ptr.y, 36)); }, 80);
 addEventListener('pointerdown', e => { if (toastNear(e.clientX, e.clientY, 0)) { clearTimeout(toastT); $('toast').classList.remove('show'); } }, true);
-function setHud(html) { $('hudL').innerHTML = html; }
+let hudS = ''; function setHud(html) { if (html === hudS && $('hudL').childElementCount) return; hudS = html; $('hudL').innerHTML = html; }
 function hudBottom(d) { const e = $('hud'), r = e && e.getBoundingClientRect(); return r && r.height ? r.bottom + (d == null ? 6 : d) : 60 * U; }
 let hudH0 = 0; if (window.ResizeObserver) new ResizeObserver(() => { const h = $('hud').getBoundingClientRect().height; if (Math.abs(h - hudH0) > 2) { hudH0 = h; document.documentElement.style.setProperty('--hudh', Math.round($('hud').getBoundingClientRect().bottom) + 'px'); if (app === 'play' && GAME.resize) GAME.resize(); } }).observe($('hud'));
 /* ---- Sao cho trang chủ + gợi ý 💡 dùng chung ---- */
@@ -999,7 +1025,6 @@ function drawGate(c, s, t) {
   cv = sprite('gbody', gateArt, S * 2); blit(c, cv, gx - cv._w / 2, cy - cv._h / 2);
   if (gateL > 0.05 && (state === 'flow' || state === 'valve' || state === 'won')) { c.fillStyle = C.foam; c.globalAlpha = 0.8 * Math.min(1, gateL * 2); c.beginPath(); for (let i = 0; i < 12; i++) { const p = (t * 2.4 + i / 12) % 1, x = gx + S * (0.04 + p * 0.36), y = cy + Math.sin(i * 2.3 + t * 5) * S * 0.11, r = S * 0.034 * (1 - p); c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); } c.fill(); c.globalAlpha = 1; }
   cv = sprite('ghand', wheelHandArt); c.save(); c.translate(gx, wy); if (state === 'edit') { const p = 0.5 + Math.sin(t * 4) * 0.5; c.strokeStyle = `rgba(255,238,88,${0.4 + p * 0.6})`; c.lineWidth = Math.max(2, S * 0.035); circ(c, 0, 0, S * (0.245 + p * 0.03)); c.stroke(); } c.rotate(valveA); blit(c, cv, -cv._w / 2, -cv._h / 2); c.restore();
-  if (S >= 54) { cv = caches.glabel || (caches.glabel = (() => { const fs = Math.max(13, S * 0.17), g0 = hd(10, 10); g0.font = `800 ${fs}px "Baloo 2", "Segoe UI", sans-serif`; const w = g0.measureText('CỬA XẢ').width + fs, h = fs * 1.5, g = hd(w + 4, h + 6); g.fillStyle = 'rgba(0,0,0,0.35)'; roundRect(g, 3, 5, w - 2, h, h * 0.3); g.fill(); g.fillStyle = lin(g, 0, 0, 0, h, '#fff7dc', '#eed9a2'); roundRect(g, 1, 1, w, h, h * 0.3); g.fill(); g.strokeStyle = '#6b4a22'; g.lineWidth = 1.6; roundRect(g, 2, 2, w - 2, h - 2, h * 0.28); g.stroke(); g.fillStyle = '#4a2f10'; g.font = `800 ${fs}px "Baloo 2", "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CỬA XẢ', w / 2 + 1, h / 2 + 2.5); return g.canvas; })()); blit(c, cv, gx - cv._w / 2, cy + S * 0.55); }
 }
 
 /* ---------------- bộ phận trong bàn ---------------- */
@@ -1318,17 +1343,17 @@ function flowTick(dt) {
   if (T >= Math.min(flow.end, bad + 1.2)) finishFlow();
 }
 const GAME = {
-  hint() { if (state !== 'edit') return 'Xem nước chảy tới đâu nhé!'; const c = hintCell(); if (!c) return [{ from: () => [gateX(), GY + (src + 0.08) * S], kind: 'tap', text: '💡 Đường nước nối kín rồi! Chạm cửa xả để mở nước' }]; if (c.k === 'gate') return [{ from: () => ctr(c), kind: 'tap', text: c.open ? '💡 Lối này bị hở: chạm để ĐÓNG cửa cống' : '💡 Nước cần đi qua đây: chạm để MỞ cửa cống' }]; const n = needRot(c); return [{ from: () => ctr(c), kind: 'tap', text: `💡 Đoạn này đang sai hướng: chạm ${n} lần để xoay` }]; },
+  hint() { if (state !== 'edit') return 'Xem nước chảy tới đâu nhé!'; const c = hintCell(); if (!c) return [{ from: () => [gateX(), GY + (src + 0.08) * S], kind: 'tap', text: '💡 Đường nước nối kín rồi! Chạm vô lăng để mở nước' }]; if (c.k === 'gate') return [{ from: () => ctr(c), kind: 'tap', text: c.open ? '💡 Lối này bị hở: chạm để ĐÓNG cửa cống' : '💡 Nước cần đi qua đây: chạm để MỞ cửa cống' }]; const n = needRot(c); return [{ from: () => ctr(c), kind: 'tap', text: `💡 Đoạn này đang sai hướng: chạm ${n} lần để xoay` }]; },
   nudge() { const p = levelParts(); if (p.includes('two')) return 'Lần theo từng màu nước, từ nguồn tới lá cờ cùng màu.'; if (p.includes('gate')) return 'Nhìn các cửa cống: lối nào không cần nước thì đóng lại.'; if (p.includes('wheel')) return 'Nước có đi qua hết các guồng chưa?'; return `Thử lần theo đường nước từ ${ZONES[Z].src}, xem chỗ nào bị hở.`; },
-  id: 'mn', tutorial: () => { const a = hintCell() || cells.find(c => !c.rock && !c.fixed && !still(c)); return [{ from: () => ctr(a), kind: 'tap', text: `💧 Chạm vào đoạn ${ZONES[Z].pipe} để xoay, nối đường nước từ trái sang phải` }, { from: () => [gateX(), GY + (src + 0.08) * S], kind: 'tap', text: '🚰 Nối xong thì chạm cửa xả để mở nước' }]; }, title: '💧 MẠCH NƯỚC', hands: 1, tempo: 84, amb: 'farm', player: 'Thủy lợi nhí', boardTitle: 'Tổng điểm sao các màn', fmt: s => s + ' điểm',
-  camHint: '☝️ Ngón trỏ chỉ vào đoạn máng · 🤏 chụm ngón cái + ngón trỏ để xoay · chụm vào cửa xả để xả nước',
+  id: 'mn', tutorial: () => { const a = hintCell() || cells.find(c => !c.rock && !c.fixed && !still(c)); return [{ from: () => ctr(a), kind: 'tap', text: `💧 Chạm vào đoạn ${ZONES[Z].pipe} để xoay, nối đường nước từ trái sang phải` }, { from: () => [gateX(), GY + (src + 0.08) * S], kind: 'tap', text: '🚰 Nối xong thì chạm vô lăng để mở nước' }]; }, title: '💧 MẠCH NƯỚC', hands: 1, tempo: 84, amb: 'farm', player: 'Thủy lợi nhí', boardTitle: 'Tổng điểm sao các màn', fmt: s => s + ' điểm',
+  camHint: '☝️ Ngón trỏ chỉ vào đoạn máng · 🤏 chụm ngón cái + ngón trỏ để xoay · chụm vào vô lăng để mở nước',
   menu() {
     const [tot, n] = totalScore(); let cur = 0; while (cur < NLV - 1 && prog.stars[cur]) cur++; chap = zoneOf(cur);
     showCard(`<h1>💧 MẠCH NƯỚC</h1><p class="sub">Dẫn nước qua bốn vùng cho lúa trổ bông, sen nở, cá quẫy</p>
       <div class="chs">${ZONES.map((z, i) => `<button data-act="chap" data-i="${i}" class="${i === chap ? 'on' : ''}">${z.e}<small>${z.n}</small></button>`).join('')}</div>
       <div class="lv">${Array.from({ length: NLV }, (_, i) => `<div class="${unlocked(i) ? '' : 'lock'} ${i === cur ? 'cur' : ''} ${zoneOf(i) === chap ? '' : 'hide'}" data-act="lv" data-i="${i}">${unlocked(i) ? i + 1 : '🔒'}<small>${'★'.repeat(prog.stars[i] || 0) || '&nbsp;'}</small></div>`).join('')}</div>
       <p class="sub">Tổng điểm: ${tot} · đã qua ${n}/${NLV} màn</p>${menuButtons()}
-      <ul class="how"><li><b>Bấm / chụm tay</b> vào một đoạn ống để xoay (chuột phải: xoay ngược).</li><li>Nối kín đường nước từ <b>nguồn</b> tới <b>ruộng</b> rồi chạm <b>cửa xả</b> (hoặc nút 🌊).</li>
+      <ul class="how"><li><b>Bấm / chụm tay</b> vào một đoạn ống để xoay (chuột phải: xoay ngược).</li><li>Nối kín đường nước từ <b>nguồn</b> tới <b>ruộng</b> rồi chạm <b>vô lăng</b> (hoặc nút 🌊).</li>
       <li>Nước tới chỗ hở sẽ <b>rò ra ngoài</b>. Đoạn có 4 đinh vít thì không xoay được.</li><li>🎡 Mọi <b>guồng</b> phải quay · 🚧 <b>cửa cống</b> chạm để đóng, mở · ⚙️ cửa buộc dây chờ guồng cùng màu · 💧 nước nào tới cờ màu đó.</li><li>Càng ít lượt càng được nhiều ⭐.</li></ul>`);
     GAME.sel = cur; if (Z !== chap) { Z = chap; if (groundCv && W) buildGround(); }
   },
