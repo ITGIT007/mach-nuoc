@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="29b75f1e364a">
+<meta name="build" content="d3c633957412">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#8cc152">
 <title>Mạch Nước – 70 Màn Dẫn Nước Qua Bốn Vùng</title>
@@ -1157,34 +1157,45 @@ const sfx = {
     else if (Z === 2) { osc('sawtooth', rand(150, 180), t, 0.12, 0.035, { slide: 230, lp: 1100, dest: p }); modal(t + 0.1, rand(220, 270), 0.36, MAT.wood, 0.14, p, { nzf: 900 }); } // gỗ kẽo rồi cộc
     else { osc('triangle', rand(1500, 1800), t, 0.1, 0.025, { slide: 2300, dest: p }); for (let i = 0; i < 3; i++) nz(t + i * 0.03, 0.012, 0.12, { type: 'highpass', f0: 3200, dest: p }); modal(t + 0.1, rand(560, 640), 0.2, MAT.metal, 0.32, p, { nzf: 2600 }); } }, // kim loại keng
   slab(x, open) { if (!ok()) return; const t = AC.currentTime, p = panTo(x), M = Z === 3 || Z === 1 ? MAT.metal : MAT.wood; nz(t, 0.2, 0.22, { type: 'bandpass', f0: open ? 500 : 1100, f1: open ? 1200 : 450, q: 1.6, attack: 0.03, dest: p }); modal(t + 0.2, open ? 420 : 260, 0.28, M, 0.18, p); },
-  door(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); osc('sawtooth', 120, t, 0.5, 0.05, { slide: 210, lp: 900, attack: 0.05, dest: p }); modal(t + 0.42, 190, 0.35, MAT.wood, 0.25, p); nz(t + 0.35, 0.8, 0.3, { type: 'lowpass', f0: 1800, f1: 500, attack: 0.05, dest: p }); },
-  creak(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); if (Z === 3) { nz(t, 0.3, 0.05, { type: 'bandpass', f0: 900, f1: 1500, q: 5, attack: 0.08, dest: p }); modal(t + 0.1, 900, 0.03, MAT.metal, 0.1, p); return; } const f = rand(85, 110); osc('sawtooth', f, t, 0.34, 0.05, { slide: f * 1.7, lp: 1300, q: 5, attack: 0.05, dest: p }); nz(t, 0.3, 0.06, { type: 'bandpass', f0: 620, f1: 1100, q: 9, attack: 0.05, dest: p }); modal(t + 0.36, rand(330, 390), 0.13, MAT.wood, 0.07, p); nz(t + 0.3, 0.25, 0.09, { type: 'bandpass', f0: 1500, f1: 700, q: 1, dest: p }); }, // kẽo kẹt rồi nước đổ
+  door(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); osc('sawtooth', 120, t, 0.5, 0.05, { slide: 210, lp: 900, attack: 0.05, dest: p }); modal(t + 0.42, 190, 0.35, MAT.wood, 0.25, p); water('gush', t + 0.35, 0.35, p, 1.15, 1.3); },
+  creak(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); if (Z === 3) { nz(t, 0.3, 0.05, { type: 'bandpass', f0: 900, f1: 1500, q: 5, attack: 0.08, dest: p }); modal(t + 0.1, 900, 0.03, MAT.metal, 0.1, p); return; } const f = rand(85, 110); osc('sawtooth', f, t, 0.34, 0.05, { slide: f * 1.7, lp: 1300, q: 5, attack: 0.05, dest: p }); nz(t, 0.3, 0.06, { type: 'bandpass', f0: 620, f1: 1100, q: 9, attack: 0.05, dest: p }); modal(t + 0.36, rand(330, 390), 0.13, MAT.wood, 0.07, p);  water('stream', t + 0.3, 0.3, p, 1, 0.5); }, // kẽo kẹt rồi nước đổ
   quack(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x), n = rint(2, 3), f = rand(270, 320); for (let i = 0; i < n; i++) { const tt = t + i * 0.2; osc('sawtooth', f, tt, 0.15, 0.085, { slide: f * 0.72, lp: 1500, q: 4, attack: 0.012, dest: p }); osc('square', f * 2.02, tt, 0.12, 0.022, { slide: f * 1.4, lp: 2300, dest: p }); nz(tt, 0.08, 0.05, { type: 'bandpass', f0: 1250, q: 5, dest: p }); } },
   plop(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); osc('sine', 260, t, 0.11, 0.16, { slide: 760, dest: p }); nz(t, 0.16, 0.12, { type: 'bandpass', f0: 1400, f1: 600, q: 0.8, dest: p }); },
   bloom(x) { if (!ok()) return; const t = AC.currentTime; for (let i = 0; i < 4; i++) vplay(vnote(i * 2, 0), t + i * 0.09, 0.06, 0.5); },
   locked(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); modal(t, 520, 0.18, MAT.metal, 0.25, p); modal(t + 0.08, 520, 0.12, MAT.metal, 0.2, p); },
   valve() { if (!ok()) return; const t = AC.currentTime, p = panTo(gateX()); // tời kéo cửa lách cách rồi nước xả ào ạt
     modal(t, 240, 0.3, MAT.metal, 0.3, p, { nzk: 1, nzf: 1500 });
-    for (let i = 0; i < 12; i++) { const tt = t + 0.04 + i * 0.062; modal(tt, rand(1300, 1700), 0.07, MAT.metal, 0.035, p); nz(tt, 0.012, 0.1, { type: 'highpass', f0: 3000, dest: p }); } // bánh cóc
+    for (let i = 0; i < 12; i++) { const tt = t + 0.04 + i * 0.062; modal(tt, rand(1300, 1700), 0.07, MAT.metal, 0.035, p); } // bánh cóc
     nz(t + 0.05, 0.75, 0.12, { type: 'bandpass', f0: 500, f1: 900, q: 2, dest: p }); modal(t + 0.1, 150, 0.12, MAT.wood, 0.5, p); // gỗ cọ vào rãnh đá
     const T0 = t + 0.72; // xả!
-    nz(T0, 3.2, 1.0, { type: 'lowpass', f0: 2600, f1: 700, attack: 0.05, hold: 0.6, dest: p }); nz(T0, 2.4, 0.5, { type: 'bandpass', f0: 1100, f1: 600, q: 0.7, attack: 0.04, hold: 0.4, dest: p });
-    nz(T0, 1.6, 0.35, { type: 'highpass', f0: 3500, f1: 2000, attack: 0.03, dest: p }); osc('sine', 62, T0, 0.6, 0.35, { slide: 40, dest: p }); modal(T0, 95, 0.3, [1, 1.7, 2.6], 0.4, p, { nzk: 1.5, nzf: 600 });
-    for (let i = 0; i < 14; i++) { const tt = T0 + 0.1 + Math.random() * 1.8, f = rand(200, 600); osc('sine', f, tt, rand(0.04, 0.09), rand(0.05, 0.1), { slide: f * rand(1.6, 2.4), dest: p }); } },
-  leak(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.5, 0.4, { type: 'bandpass', f0: 1600, f1: 700, q: 0.9, dest: p }); for (let i = 0; i < 6; i++) osc('sine', rand(500, 900), t + 0.2 + i * rand(0.08, 0.16), 0.05, 0.08, { slide: rand(1200, 1800), dest: p }); },
-  field(x) { if (!ok()) return; const t = AC.currentTime, p = panTo(x); nz(t, 0.6, 0.3, { type: 'lowpass', f0: 1200, f1: 300, dest: p }); for (let i = 0; i < 6; i++) { const f = rand(400, 900); osc('sine', f, t + i * 0.09, 0.06, 0.06, { slide: f * 1.8, dest: p }); } },
+    osc('sine', 78, T0, 0.5, 0.3, { slide: 44, dest: p }); modal(T0, 95, 0.25, [1, 1.7, 2.6], 0.4, p, { nzk: 0.8, nzf: 400 }); water('gush', T0, 0.7, p); },
+  leak(x) { if (!ok()) return; water('gush', AC.currentTime, 0.4, panTo(x), 1.45, 1.1); },
+  field(x) { if (!ok()) return; water('gush', AC.currentTime, 0.32, panTo(x), 1.2, 1.4); },
   birds() { if (!ok()) return; const t = AC.currentTime; for (let i = 0; i < 8; i++) osc('sine', rand(2600, 3600), t + i * 0.09, 0.07, 0.05, { slide: rand(3800, 4800), rev: 0.4 }); }
 };
-function waterLayer(type, f, q, gain, lfoF, lfoD) { const s0 = AC.createBufferSource(); s0.buffer = noiseBuf; s0.loop = true; s0.loopStart = Math.random(); const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = gain;
-  const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = lfoF; lg.gain.value = lfoD; l.connect(lg); lg.connect(fl.frequency); s0.connect(fl); fl.connect(g); s0.start(); l.start(); return { s0, l, g }; }
-function waterStart() { if (!ok() || waterSnd) return; const t = AC.currentTime, out = AC.createGain(); out.gain.value = 0.0001; out.connect(sfxBus);
-  const L = [waterLayer('bandpass', 1600, 0.9, 0.5, 1.3, 700), waterLayer('bandpass', 3400, 1.3, 0.25, 2.1, 1200), waterLayer('lowpass', 700, 0.7, 0.2, 0.3, 150)];
-  for (const l of L) l.g.connect(out); out.gain.setTargetAtTime(0.16, t, 0.6); waterSnd = { out, L }; }
-function waterStop() { if (!waterSnd) return; const w = waterSnd; waterSnd = null; const t = AC.currentTime; w.out.gain.setTargetAtTime(0.0001, t, 0.45); for (const l of w.L) { l.s0.stop(t + 2.5); l.l.stop(t + 2.5); } setTimeout(() => { try { w.out.disconnect(); } catch (e) {} }, 2700); }
+/* Tiếng nước dựng từ hàng trăm bọt khí vỡ: mỗi bọt là một nốt tắt nhanh, bọt to kêu trầm và ngân lâu hơn.
+   Không dùng tiếng ồn cao (thứ nghe thành "xèo xèo"), chỉ thêm chút ồn trầm làm nền.
+   brook: suối nhỏ róc rách · stream: nước chảy trong máng · gush: mở cửa xả, nước ùa ra rồi dịu dần */
+const WBUF = {};
+function waterBuf(k) { if (WBUF[k]) return WBUF[k];
+  const C = { brook: { d: 7, rate: 26, lo: 450, hi: 2600, nv: 0.03, nc: 420, hp: 0.05, burst: 0.8 }, stream: { d: 6, rate: 95, lo: 380, hi: 2700, nv: 0.07, nc: 1300, hp: 0.13, burst: 0.45 }, gush: { d: 3.6, rate: 260, lo: 200, hi: 2300, nv: 0.42, nc: 1500, hp: 0.08, burst: 0.2 } }[k];
+  const sr = 22050, n = Math.round(sr * C.d), loop = k !== 'gush', b = AC.createBuffer(2, n, sr), ch = [b.getChannelData(0), b.getChannelData(1)], ph = [rand(0, TAU), rand(0, TAU), rand(0, TAU)];
+  const flow = u => 1 + C.burst * (0.5 * Math.sin(TAU * 3 * u + ph[0]) + 0.35 * Math.sin(TAU * 7 * u + ph[1]) + 0.3 * Math.sin(TAU * 13 * u + ph[2])), env = u => loop ? 1 : Math.min(1, u / 0.05) * (u < 0.3 ? 1 : Math.pow(Math.max(0, 1 - (u - 0.3) / 0.7), 1.6));
+  for (let i = 0, cnt = Math.round(C.rate * C.d); i < cnt; i++) { const u = Math.random(), w = flow(u) * env(u); if (Math.random() * 1.9 > w) continue;
+    const z = Math.pow(Math.random(), 1.5), f0 = C.lo * Math.pow(C.hi / C.lo, z), r = 3 / f0 * 1000, dc = 1 / ((0.13 / r + 0.0072 / Math.pow(r, 1.5)) * 620), up = Math.random() < 0.4 ? rand(2, 9) : rand(0, 1.5), L = Math.min(n, Math.round(sr * Math.min(0.22, dc * 6))), s0 = Math.floor(u * n), pan = rand(0.25, 0.75), am = Math.pow(r / 5, 0.3) * Math.pow(Math.random(), 1.4) * 0.5, at = sr * 0.0025; let p = 0;
+    for (let j = 0; j < L; j++) { const t = j / sr; p += TAU * f0 * (1 + up * t) / sr; const v = Math.sin(p) * am * Math.min(1, j / at) * Math.exp(-t / dc) * (1 - j / L); let q = s0 + j; if (q >= n) { if (!loop) break; q -= n; } ch[0][q] += v * (1 - pan) * 1.5; ch[1][q] += v * pan * 1.5; } }
+  for (const d of ch) { const X = Math.round(sr * 0.5), m = n + X, ns = new Float32Array(m); let a = 0, c = 0, e = 0; for (let i = 0; i < m; i++) { const u = (i % n) / n, fc = C.nc * (loop ? 1 : 0.55 + 1.3 * Math.exp(-u * 3.2)), k1 = 1 - Math.exp(-TAU * fc / sr); a += (Math.random() * 2 - 1 - a) * k1; c += (a - c) * k1; e += (c - e) * C.hp; ns[i] = (c - e) * C.nv * flow(u) * env(u) * 3; }
+    for (let i = 0; i < n; i++) { let v = ns[i]; if (loop && i < X) { const g = i / X; v = v * Math.sqrt(g) + ns[n + i] * Math.sqrt(1 - g); } d[i] += v; } }
+  let q = 0, mx = 0; for (const d of ch) for (let i = 0; i < n; i++) q += d[i] * d[i]; q = (loop ? 0.13 : 0.2) / Math.sqrt(q / n / 2); for (const d of ch) for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] * q); return WBUF[k] = b; }
+// phát một đoạn nước: âm lượng, hướng, độ cao, thời lượng
+function water(k, t, vol, dest, rate, dur) { const s = AC.createBufferSource(), g = AC.createGain(), b = waterBuf(k), len = Math.min(dur || 9, b.duration / (rate || 1)); s.buffer = b; s.playbackRate.value = rate || 1; g.gain.setValueAtTime(vol, t); if (dur) { g.gain.setValueAtTime(vol, t + len * 0.45); g.gain.exponentialRampToValueAtTime(0.001, t + len); } s.connect(g); g.connect(dest || sfxBus); s.start(t, k === 'gush' ? 0 : rand(0, b.duration - len)); s.stop(t + len + 0.02); }
+function waterLoop(k, rates) { const out = AC.createGain(); out.gain.value = 0.0001; out.connect(sfxBus); return { out, L: rates.map(([r, v]) => { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = waterBuf(k); s.loop = true; s.playbackRate.value = r; g.gain.value = v; s.connect(g); g.connect(out); s.start(AC.currentTime, rand(0, 4)); return s; }) }; }
+function waterStart() { if (!ok() || waterSnd) return; waterSnd = waterLoop('stream', [[1, 0.8], [0.74, 0.5]]); waterSnd.out.gain.setTargetAtTime(0.36, AC.currentTime, 0.35); }
+function waterStop() { if (!waterSnd) return; const w = waterSnd; waterSnd = null; const t = AC.currentTime; w.out.gain.setTargetAtTime(0.0001, t, 0.45); for (const s of w.L) s.stop(t + 2.5); setTimeout(() => { try { w.out.disconnect(); } catch (e) {} }, 2700); }
 // tiếng suối nhỏ róc rách từ giếng – luôn có khi đang chơi
 let amb = null;
-function ambUpdate(on) { if (!AC || muted) { if (amb) { amb.out.gain.setTargetAtTime(0.0001, AC.currentTime, 0.2); } return; } if (!amb) { if (!on || !ok()) return; const out = AC.createGain(); out.gain.value = 0.0001; out.connect(sfxBus); const L = [waterLayer('bandpass', 1500, 1.6, 0.5, 2.3, 600), waterLayer('bandpass', 3200, 2, 0.2, 3.1, 900)]; for (const l of L) l.g.connect(out); amb = { out, L }; }
-  amb.out.gain.setTargetAtTime(on ? 0.06 : 0.0001, AC.currentTime, 0.4); }
+function ambUpdate(on) { if (!AC || muted) { if (amb && amb.v) { amb.v = 0; amb.out.gain.setTargetAtTime(0.0001, AC.currentTime, 0.2); } return; } if (!amb) { if (!on || !ok()) return; waterBuf('stream'); waterBuf('gush'); amb = waterLoop('brook', [[1, 0.8], [0.83, 0.45]]); }
+  const v = on ? (waterSnd ? 0.1 : 0.2) : 0.0001; if (amb.v !== v) { amb.v = v; amb.out.gain.setTargetAtTime(v, AC.currentTime, 0.4); } }
 function bubble(x, v) { // một "giọt" róc rách: tiếng sine ngắn vút lên như bọt nước vỡ
   if (!ok()) return; const t = AC.currentTime, f = rand(450, 1500), d = rand(0.018, 0.05); osc('sine', f, t, d, (v || 1) * rand(0.035, 0.08), { slide: f * rand(1.4, 2.2), slideT: d, dest: panTo(x) }); }
 
@@ -1230,7 +1241,7 @@ function loadLevel(i) {
   LV = i; Z = zoneOf(i); genLevel(i); optimal = minMoves; if (ORD[i] >= 0) { const r = solveMin({ cols, rows, cells, srcs, targets, isWin, computeFlow }, minMoves, 20000); if (r.proved) optimal = r.best; }
   ropes = []; let n = 0; for (const c of cells) if (c.k === 'door') { if (c.link.lk == null) c.link.lk = n++ % 3; c.lk = c.link.lk; ropes.push({ a: c.link, b: c, k: c.lk }); }
   flow = null; flowT = 0; valveA = 0; gateL = 0; state = 'edit'; moves = 0; leaks = 0; puddles = []; parts = []; hover = null; winT = 0; startTime = performance.now(); waterStop(); updHud(); layout();
-  const z0 = i === ZONES[Z].a, amb = ['river', 'river', 'harbor', 'city'][Z]; banner = { text: z0 && i ? `${ZONES[Z].e} ${ZONES[Z].n} · Màn ${i + 1}` : `Màn ${i + 1}`, t: 0 }; if (GAME.amb !== amb) { GAME.amb = amb; if (window.FX && app === 'play') FX.amb(amb); }
+  const z0 = i === ZONES[Z].a, amb = ['farm', 'farm', 'harbor', 'city'][Z]; banner = { text: z0 && i ? `${ZONES[Z].e} ${ZONES[Z].n} · Màn ${i + 1}` : `Màn ${i + 1}`, t: 0 }; if (GAME.amb !== amb) { GAME.amb = amb; if (window.FX && app === 'play') FX.amb(amb); }
   const k = levelParts().find(k => !prog.seen[k]); if (k) showIntro(k);
 }
 const levelParts = () => ['wheel', 'cross', 'gate', 'door', 'two'].filter(k => k === 'two' ? srcs.length > 1 : cells.some(c => c.k === k));
@@ -1309,7 +1320,7 @@ function flowTick(dt) {
 const GAME = {
   hint() { if (state !== 'edit') return 'Xem nước chảy tới đâu nhé!'; const c = hintCell(); if (!c) return [{ from: () => [gateX(), GY + (src + 0.08) * S], kind: 'tap', text: '💡 Đường nước nối kín rồi! Chạm cửa xả để mở nước' }]; if (c.k === 'gate') return [{ from: () => ctr(c), kind: 'tap', text: c.open ? '💡 Lối này bị hở: chạm để ĐÓNG cửa cống' : '💡 Nước cần đi qua đây: chạm để MỞ cửa cống' }]; const n = needRot(c); return [{ from: () => ctr(c), kind: 'tap', text: `💡 Đoạn này đang sai hướng: chạm ${n} lần để xoay` }]; },
   nudge() { const p = levelParts(); if (p.includes('two')) return 'Lần theo từng màu nước, từ nguồn tới lá cờ cùng màu.'; if (p.includes('gate')) return 'Nhìn các cửa cống: lối nào không cần nước thì đóng lại.'; if (p.includes('wheel')) return 'Nước có đi qua hết các guồng chưa?'; return `Thử lần theo đường nước từ ${ZONES[Z].src}, xem chỗ nào bị hở.`; },
-  id: 'mn', tutorial: () => { const a = hintCell() || cells.find(c => !c.rock && !c.fixed && !still(c)); return [{ from: () => ctr(a), kind: 'tap', text: `💧 Chạm vào đoạn ${ZONES[Z].pipe} để xoay, nối đường nước từ trái sang phải` }, { from: () => [gateX(), GY + (src + 0.08) * S], kind: 'tap', text: '🚰 Nối xong thì chạm cửa xả để mở nước' }]; }, title: '💧 MẠCH NƯỚC', hands: 1, tempo: 84, amb: 'river', player: 'Thủy lợi nhí', boardTitle: 'Tổng điểm sao các màn', fmt: s => s + ' điểm',
+  id: 'mn', tutorial: () => { const a = hintCell() || cells.find(c => !c.rock && !c.fixed && !still(c)); return [{ from: () => ctr(a), kind: 'tap', text: `💧 Chạm vào đoạn ${ZONES[Z].pipe} để xoay, nối đường nước từ trái sang phải` }, { from: () => [gateX(), GY + (src + 0.08) * S], kind: 'tap', text: '🚰 Nối xong thì chạm cửa xả để mở nước' }]; }, title: '💧 MẠCH NƯỚC', hands: 1, tempo: 84, amb: 'farm', player: 'Thủy lợi nhí', boardTitle: 'Tổng điểm sao các màn', fmt: s => s + ' điểm',
   camHint: '☝️ Ngón trỏ chỉ vào đoạn máng · 🤏 chụm ngón cái + ngón trỏ để xoay · chụm vào cửa xả để xả nước',
   menu() {
     const [tot, n] = totalScore(); let cur = 0; while (cur < NLV - 1 && prog.stars[cur]) cur++; chap = zoneOf(cur);
